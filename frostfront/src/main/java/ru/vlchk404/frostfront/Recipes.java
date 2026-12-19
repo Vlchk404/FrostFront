@@ -105,10 +105,11 @@ public final class Recipes {
         thawScroll.addIngredient(new RecipeChoice.ExactChoice(items.liveCoal()));
         add(key("craft_thaw_scroll"), thawScroll);
 
-        // elytra: cheap to craft, but flying costs gunpowder (rockets) and the cold bites in the air
-        ShapedRecipe elytra = new ShapedRecipe(key("craft_elytra"), new ItemStack(Material.ELYTRA));
-        elytra.shape("p p", "p p");
-        elytra.setIngredient('p', Material.PHANTOM_MEMBRANE);
+        // single-use winter elytra: cheap to craft (2 phantom membranes), 3 flights;
+        // flying costs gunpowder (rockets) and the cold bites in the air
+        ShapelessRecipe elytra = new ShapelessRecipe(key("craft_elytra"), plugin.singleElytra().make());
+        elytra.addIngredient(Material.PHANTOM_MEMBRANE);
+        elytra.addIngredient(Material.PHANTOM_MEMBRANE);
         add(key("craft_elytra"), elytra);
 
         // clothing tiers, part by part

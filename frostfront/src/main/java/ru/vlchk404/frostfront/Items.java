@@ -35,7 +35,7 @@ public final class Items {
         return Key.key("frostfront", "item/" + id);
     }
 
-    private void applyModel(ItemStack stack, String id) {
+    void applyModel(ItemStack stack, String id) {
         ItemMeta m = stack.getItemMeta();
         if (m == null) return;
         // item_model is the id of the item definition (assets/<ns>/items/<id>.json)
@@ -43,8 +43,20 @@ public final class Items {
         stack.setItemMeta(m);
     }
 
+    /** Gives an elytra its own wings texture (equipment asset), so it ignores the player's cape. */
+    void applyElytraWings(ItemStack stack, String asset) {
+        stack.setData(DataComponentTypes.EQUIPPABLE,
+                Equippable.equippable(EquipmentSlot.CHEST)
+                        .assetId(Key.key("frostfront", asset))
+                        .equipSound(org.bukkit.Sound.ITEM_ARMOR_EQUIP_ELYTRA)
+                        .swappable(true)
+                        .dispensable(true)
+                        .damageOnHurt(false)
+                        .build());
+    }
+
     /** Applies the worn-armour texture (equipment asset) for a clothing tier. */
-    private void applyEquippable(ItemStack stack, EquipmentSlot slot, String tier) {
+    void applyEquippable(ItemStack stack, EquipmentSlot slot, String tier) {
         stack.setData(DataComponentTypes.EQUIPPABLE,
                 Equippable.equippable(slot)
                         .assetId(Key.key("frostfront", tier))

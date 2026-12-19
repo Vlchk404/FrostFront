@@ -3,17 +3,10 @@ package ru.vlchk404.frostfront;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Furnace;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.FurnaceInventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -28,20 +21,17 @@ import java.util.Set;
  * Vanilla furnaces, blast furnaces and smokers as room heaters.
  *
  * Every lit furnace warms its room while it burns fuel (a furnace smelting
- * something is lit, so it heats automatically).
+ * something is lit, so it heats automatically; fuel goes in through the
+ * normal furnace GUI).
  *
- * Two additions:
- *  - Right-click a cold heater with fuel (coal, charcoal, live coal, ...): it
- *    lights up without opening the GUI and without anything to smelt. Sneak +
- *    right-click opens the normal furnace screen.
- *  - Put a metal block on top (iron or copper): the heater becomes a pure stove:
- *    it keeps burning whatever sits in the fuel slot even with nothing to smelt,
- *    and radiates a little more heat.
+ * Put a copper block on top: the heater becomes a pure stove: it keeps burning
+ * whatever sits in the fuel slot even with nothing to smelt, and radiates a
+ * little more heat.
  *
- * Power by type: furnace and smoker heat radius 4 with heat 6; blast furnace
+ * Power by type: furnace and smoker heat radius 4 with heat 5-6; blast furnace
  * heats radius 6 with heat 8 but burns fuel twice as fast.
  */
-public final class Heaters implements Listener {
+public final class Heaters {
 
     public static final class Def {
         public final double heat;
@@ -149,32 +139,6 @@ public final class Heaters implements Listener {
     }
 
     // ---- events ----
-
-    /** Right-click a cold heater with fuel: light it on the spot (no GUI, no smelting needed). */
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onInteract(PlayerInteractEvent e) {
-        if (!enabled) return;
-        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        if (e.getHand() != EquipmentSlot.HAND) return;
-        Block b = e.getClickedBlock();
-        if (b == null || !isHeaterBlock(b.getType())) return;
-        ItemStack hand = e.getItem();
-        if (hand == null || hand.getType().isAir()) return;
-        int ticks = fuelTicks(hand);
-        if (ticks <= 0) return;
-        Player p = e.getPlayer();
-        if (p.isSneaking()) return; // sneak + ПКМ — обычный экран печи
-        if (!(b.getState() instanceof Furnace f)) return;
-        if (f.getBurnTime() > 0) return; // already burning: let the GUI open
-        e.setCancelled(true);
-        Def d = defOf(b);
-        int burn = (int) Math.min(32000, Math.max(20, Math.round(ticks / Math.max(0.1, d.burnRate))));
-        f.setBurnTime((short) burn);
-        f.update(true, false);
-        hand.setAmount(hand.getAmount() - 1);
-        p.playSound(b.getLocation(), Sound.ITEM_FLINTANDSTEEL_USE, 0.9f, 1.0f);
-        p.sendActionBar("§6Печь растоплена: §b" + (burn / 20) + " сек");
-    }
 
     /** Once a second: keep capped heaters burning from the fuel slot, even with nothing to smelt. */
     public void tick() {

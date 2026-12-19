@@ -181,7 +181,8 @@ public final class FrostCommand implements CommandExecutor {
                 try {
                     items.woolPadding(); items.furHide(); items.liveCoal(); items.warmStone();
                     plugin.hearthMagic().makeCharm(); plugin.hearthMagic().makeScroll();
-                    ok += 6;
+                    plugin.singleElytra().make();
+                    ok += 7;
                 } catch (Throwable ex) {
                     fail++;
                     plugin.getLogger().warning("selftest: material item threw " + ex);

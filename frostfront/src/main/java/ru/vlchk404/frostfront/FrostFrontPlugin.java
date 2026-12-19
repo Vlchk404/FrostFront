@@ -41,6 +41,7 @@ public final class FrostFrontPlugin extends JavaPlugin {
     private Heaters heaters;
     private AnimalSpawns animalSpawns;
     private Border border;
+    private SingleUseElytra singleElytra;
     private BukkitTask warmTick;
     private BukkitTask scheduleTick;
 
@@ -81,6 +82,7 @@ public final class FrostFrontPlugin extends JavaPlugin {
         climate.setHeaters(heaters);
         animalSpawns = new AnimalSpawns(cfg, state, heaters);
         border = new Border(this, cfg, state);
+        singleElytra = new SingleUseElytra(this, items);
         clothing = new Clothing(this, cfg);
         visibility = new Visibility(this, cfg);
         cutscene = new Cutscene(this, cfg, state);
@@ -114,7 +116,7 @@ public final class FrostFrontPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(cauldronBrew, this);
         Bukkit.getPluginManager().registerEvents(greatHearth, this);
         Bukkit.getPluginManager().registerEvents(hearthMagic, this);
-        Bukkit.getPluginManager().registerEvents(heaters, this);
+        Bukkit.getPluginManager().registerEvents(singleElytra, this);
         Bukkit.getPluginManager().registerEvents(animalSpawns, this);
         Bukkit.getPluginManager().registerEvents(new SnowAccumulation(this, cfg, state), this);
         Bukkit.getPluginManager().registerEvents(new org.bukkit.event.Listener() {
@@ -193,6 +195,7 @@ public final class FrostFrontPlugin extends JavaPlugin {
     public HearthMagic hearthMagic() { return hearthMagic; }
     public Heaters heaters() { return heaters; }
     public Border border() { return border; }
+    public SingleUseElytra singleElytra() { return singleElytra; }
 
     /** Resolves a /frost give kind (or admin-gift entry) to an item; null if unknown. */
     public org.bukkit.inventory.ItemStack itemOfKind(String kind) {
@@ -224,6 +227,7 @@ public final class FrostFrontPlugin extends JavaPlugin {
             case "thermometer" -> items.thermometer();
             case "barometer" -> items.barometer();
             case "bag" -> bag.bag();
+            case "elytra", "winter-elytra" -> singleElytra.make();
             default -> null;
         };
     }

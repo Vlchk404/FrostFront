@@ -7,15 +7,8 @@ server/
 _mods/
 _vanilla/
 
-# Local copies of third-party datapacks and generated pack zips
+# Local copies of third-party datapacks, pack zips and private assets
 datapacks/
 pack/FrostFront-Pack-*.zip
 pack/src/
-
-# Third-party assets that are not redistributable (Supplementaries license:
-# private, non-commercial use only): sack textures, models and the bag item model
-pack/resourcepack/assets/frostfront/textures/block/sack_*.png
-pack/resourcepack/assets/frostfront/textures/gui/sack_gui.png
-pack/resourcepack/assets/frostfront/models/block/sack_*.json
-pack/resourcepack/assets/frostfront/models/item/bag.json
-pack/resourcepack/assets/frostfront/items/bag.json
+pack/local_sack/
