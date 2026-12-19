@@ -29,18 +29,12 @@ public final class Border {
     private int day() {
         var start = state.seasonStartDate();
         if (start == null) return 1;
-        long d = java.time.temporal.ChronoUnit.DAYS.between(start, java.time.LocalDate.now());
-        return (int) Math.max(1, d + 1);
+        return FrontLogic.dayOf(start, java.time.LocalDate.now());
     }
 
     /** Radius the border should have at the given season day (diameter = 2 * radius). */
     public int radiusForDay(int day) {
-        int r = cfg.borderStartRadius;
-        for (int[] e : cfg.borderSchedule) {
-            if (day >= e[0]) r = e[1];
-            else break;
-        }
-        return r;
+        return FrontLogic.radiusForDay(cfg.borderSchedule, cfg.borderStartRadius, day);
     }
 
     public void apply() {

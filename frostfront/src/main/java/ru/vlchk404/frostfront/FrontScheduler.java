@@ -43,16 +43,10 @@ public final class FrontScheduler {
     private int seasonDay() {
         var start = state.seasonStartDate();
         if (start == null) return 1;
-        long d = java.time.temporal.ChronoUnit.DAYS.between(start, java.time.LocalDate.now());
-        return (int) Math.max(1, d + 1);
+        return FrontLogic.dayOf(start, java.time.LocalDate.now());
     }
 
     public int levelForDay(int day) {
-        int lvl = 0;
-        for (int[] e : cfg.schedule) {
-            if (day >= e[0]) lvl = e[1];
-            else break;
-        }
-        return lvl;
+        return FrontLogic.levelForDay(cfg.schedule, day);
     }
 }

@@ -22,8 +22,13 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * Test map: a flat world "frosttest" with a hub and a row of stations along a
- * central avenue. Every station is a 7x7 pad with a title sign, a description
- * sign and a chest with the items needed to try that mechanic.
+ * central avenue. Every station is a 7x7 pad with two sign boards and a chest
+ * with the items needed to try that mechanic.
+ *
+ * The player walks north from the hub (z decreases), so the title board is
+ * the south one and the continuation board is the north one. A board holds
+ * four lines; the title board carries the title plus the first three lines of
+ * the description, the second board carries up to four more.
  *
  * Open with /frost testmap (builds the map and teleports the sender there).
  */
@@ -31,6 +36,7 @@ public final class TestMap {
 
     public static final String WORLD_NAME = "frosttest";
     private static final int GY = 64; // top solid block of the flat world; players stand at GY+1
+    private static final int MAX_DESC_LINES = 7; // 3 on the title board + 4 on the continuation board
     private static final String FLAT_SETTINGS =
             "{\"layers\":[{\"block\":\"minecraft:bedrock\",\"height\":1},"
                     + "{\"block\":\"minecraft:stone\",\"height\":127},"
@@ -61,9 +67,10 @@ public final class TestMap {
         return w;
     }
 
+    /** Hub spawn point (south end of the platform, facing north down the avenue). */
     public Location hub() {
         World w = ensureWorld();
-        return new Location(w, 0.5, GY + 1, 8.5, 180f, 0f);
+        return new Location(w, 0.5, GY + 1, 10.5, 180f, 0f);
     }
 
     /** Builds the map and teleports the player to the hub. */
@@ -72,6 +79,7 @@ public final class TestMap {
         build(w);
         p.teleport(hub());
         p.sendMessage("§aТест-карта FrostFront готова. Иди на север по дороге — станции слева и справа.");
+        p.sendMessage("§7Табличка станции — на южной стороне площадки (первой по пути), продолжение — на северной.");
     }
 
     // ---- layout ----
@@ -112,7 +120,7 @@ public final class TestMap {
         buildLeft(w);
         buildRight(w);
 
-        w.setSpawnLocation(0, GY + 1, 8);
+        w.setSpawnLocation(0, GY + 1, 11);
         w.setTime(6000);
         plugin.getLogger().info("TestMap built in world " + w.getName());
     }
@@ -133,28 +141,45 @@ public final class TestMap {
     }
 
     private void buildHub(World w) {
-        for (int y = 1; y <= 4; y++) set(w, 0, GY + y, 8, Material.DARK_OAK_LOG);
-        set(w, 0, GY + 5, 8, Material.GOLD_BLOCK);
-        sign(w, 0, GY + 6, 8, BlockFace.SOUTH,
-                "§b§lFROSTFRONT", "§7Тест-карта механик", "§7Иди на север по дороге", "§7Станции слева и справа");
+        // small signpost at the north edge of the platform (player spawns south of it, facing north)
+        set(w, 0, GY + 1, 5, Material.DARK_OAK_LOG);
+        set(w, 0, GY + 2, 5, Material.DARK_OAK_LOG);
+        sign(w, 0, GY + 3, 5, BlockFace.SOUTH,
+                "§b§lFROSTFRONT", "§7Тест-карта механик", "§7/frost help — команды", "§7Станции — на север");
+        // command boards on both sides of the platform, facing the centre line
         sign(w, -2, GY + 1, 8, BlockFace.EAST,
-                "§e§lКОМАНДЫ", "§7/frost status", "§7/frost set <0-5>", "§7/frost cutscene test <0-5>");
+                "§e§lКОМАНДЫ", "§7/frost help", "§7/frost set <0-5>", "§7/frost status");
         sign(w, 2, GY + 1, 8, BlockFace.WEST,
-                "§e§lЕЩЁ", "§7/frost give <ник> <вид>", "§7/frost auto on|off", "§7/frost testmap — пересобрать");
+                "§e§lЧАСТОЕ", "§7/frost give <ник> <вид>", "§7/frost items — виды", "§7/frost testmap — пересборка");
     }
 
+    /**
+     * Two sign boards at the pad edge. The south board (z0+2) is met first when
+     * walking north from the hub: title + up to 3 description lines. The north
+     * board (z0-2) carries up to 4 more description lines.
+     */
     private void stationSigns(World w, int cx, int z0, String title, String... desc) {
         int edge = cx < 0 ? cx + 3 : cx - 3;
         BlockFace face = cx < 0 ? BlockFace.EAST : BlockFace.WEST;
-        sign(w, edge, GY + 1, z0 - 2, face, title);
-        sign(w, edge, GY + 1, z0 + 2, face, desc);
+        if (desc.length > MAX_DESC_LINES) {
+            plugin.getLogger().warning("TestMap: signs at " + title + " truncated (" + desc.length + " lines, max " + MAX_DESC_LINES + ")");
+        }
+        sign(w, edge, GY + 1, z0 + 2, face, title, at(desc, 0), at(desc, 1), at(desc, 2));
+        sign(w, edge, GY + 1, z0 - 2, face, at(desc, 3), at(desc, 4), at(desc, 5), at(desc, 6));
+    }
+
+    private static String at(String[] arr, int i) {
+        return i < arr.length ? arr[i] : "";
     }
 
     // ---- left side: basics ----
 
     private void buildLeft(World w) {
         // 1. front and HUD
-        stationSigns(w, -14, 0, "§b§l1 · ФРОНТ И HUD", "§7/frost set 0..5 — сменить", "§7уровень фронта. Термометр —", "§7ПКМ: воздух, ощущ., одежда.", "§7Барометр — когда сменится.");
+        stationSigns(w, -14, 0, "§b§l1 · ФРОНТ И HUD",
+                "§7/frost set <0-5> — сменить фронт.",
+                "§7Термометр (ПКМ): воздух, ощущ.,",
+                "§7одежда. Барометр — когда сменится.");
         chest(w, -14, GY + 1, 0, plugin.items().thermometer(), plugin.items().barometer());
 
         // 2. shelter: 5x5 interior room, doorway on the south wall off the centre line
@@ -171,17 +196,19 @@ public final class TestMap {
                 } else {
                     set(w, x, GY + 1, z, Material.AIR);
                     set(w, x, GY + 2, z, Material.AIR);
-                    set(w, x, GY +3, z, Material.AIR);
+                    set(w, x, GY + 3, z, Material.AIR);
                 }
             }
         }
         for (int x = rx1; x <= rx2; x++) {
             for (int z = rz1; z <= rz2; z++) set(w, x, GY + 4, z, Material.SPRUCE_PLANKS);
         }
-        stationSigns(w, -14, -12, "§b§l2 · УКРЫТИЕ", "§7Внутри дома +3°C к ощущ.", "§7и ветра нет. Зайди и глянь", "§7в actionbar: 'в укрытии'.");
+        stationSigns(w, -14, -12, "§b§l2 · УКРЫТИЕ",
+                "§7Внутри дома +3°C к ощущ.",
+                "§7и ветра нет. Зайди и глянь",
+                "§7в actionbar: «в укрытии».");
 
         // 3. clothing: three armour stands with sets and three chests
-        String[] tiers = {"quilted", "fur", "flame"};
         String[] names = {"Стёганая +13°C", "Меховая +23°C", "Пламенная +37°C"};
         Items.Tier[] tierObjs = {Items.QUILTED, Items.FUR, Items.FLAME};
         for (int i = 0; i < 3; i++) {
@@ -193,7 +220,10 @@ public final class TestMap {
                     plugin.items().clothing(tierObjs[i], "leggings"),
                     plugin.items().clothing(tierObjs[i], "boots"));
         }
-        stationSigns(w, -14, -24, "§b§l3 · ОДЕЖДА", "§7Стёганая +13 · Меховая +23", "§7Пламенная +37. Полный", "§7пламенный сет на 4-5 ур.", "§7останавливает потерю тепла.");
+        stationSigns(w, -14, -24, "§b§l3 · ОДЕЖДА",
+                "§7Стёганая +13 · Меховая +23",
+                "§7Пламенная +37. Полный пламенный",
+                "§7сет на 4–5 ур. останавливает потерю тепла.");
 
         // 4. campfire and fuel
         campfire(w, -14, GY + 1, -36, true);
@@ -201,12 +231,19 @@ public final class TestMap {
         chest(w, -15, GY + 1, -34,
                 new ItemStack(Material.COAL, 16), new ItemStack(Material.OAK_LOG, 8),
                 new ItemStack(Material.STICK, 8), plugin.items().liveCoal().asQuantity(4));
-        stationSigns(w, -14, -36, "§b§l4 · КОСТЁР И ТОПЛИВО", "§7ПКМ по костру топливом:", "§7уголь/брёвна/живой уголь.", "§7Без топлива костёр гаснет.", "§7Живой уголь — 15 минут.");
+        stationSigns(w, -14, -36, "§b§l4 · КОСТЁР И ТОПЛИВО",
+                "§7ПКМ по костру топливом:",
+                "§7уголь / брёвна / живой уголь.",
+                "§7Без топлива костёр гаснет.",
+                "§7Живой уголь — 15 минут.");
 
         // 5. hand warmer and warm stone
         chest(w, -15, GY + 1, -46, plugin.handWarmer().make(), plugin.items().warmStone(), plugin.items().warmStone());
         campfire(w, -12, GY + 1, -48, true);
-        stationSigns(w, -14, -48, "§b§l5 · ГРЕЛКА И КАМЕНЬ", "§7Грелка: +2°C, руки не мёрзнут.", "§7Заряд тает, у огня заряжается.", "§7Тёплый камень: +2°C в руке.");
+        stationSigns(w, -14, -48, "§b§l5 · ГРЕЛКА И КАМЕНЬ",
+                "§7Грелка: +2°C, руки не мёрзнут.",
+                "§7Заряд тает, у огня заряжается.",
+                "§7Тёплый камень: +2°C в руке.");
 
         // 6. altar
         set(w, -14, GY, -60, Material.CRYING_OBSIDIAN);
@@ -222,7 +259,13 @@ public final class TestMap {
                 new ItemStack(Material.RESIN_CLUMP, 4), new ItemStack(Material.GLOWSTONE_DUST, 8),
                 new ItemStack(Material.BONE_MEAL, 8), new ItemStack(Material.GOLD_INGOT, 2),
                 new ItemStack(Material.AMETHYST_SHARD, 4), new ItemStack(Material.NETHERITE_SCRAP, 2));
-        stationSigns(w, -14, -60, "§b§l6 · АЛТАРЬ", "§7ПКМ по центру подношением:", "§71 — уголь 4 → древесный уголь", "§72 — смола 2 → светопыль 4", "§73 — кост. мука → золото · 5 — глубинный.");
+        stationSigns(w, -14, -60, "§b§l6 · АЛТАРЬ",
+                "§7ПКМ по центру подношением:",
+                "§71 (уголь 4) → древесный уголь 4",
+                "§72 (смола 2) → светопыль 4",
+                "§73 (костная мука 4) → золото 1",
+                "§74 (аметист 2) → незеритовый скрап 1",
+                "§7Обряд 4 — только на ур. 5.");
 
         // 7. cauldron
         Block cauldron = w.getBlockAt(-14, GY + 1, -72);
@@ -238,59 +281,91 @@ public final class TestMap {
                 new ItemStack(Material.SUGAR, 4), new ItemStack(Material.REDSTONE, 8),
                 new ItemStack(Material.RABBIT_FOOT, 2), new ItemStack(Material.GUNPOWDER, 4),
                 new ItemStack(Material.PUFFERFISH, 2), new ItemStack(Material.SPIDER_EYE, 2));
-        stationSigns(w, -14, -72, "§b§l7 · КОТЁЛ", "§7ПКМ по котлу с водой:", "§7лечение: дыня+самородок+пыль", "§7стойкость: аметист+золото", "§7скорость: сахар+редстоун", "§7прыгучесть: лапка кролика", "§7зрение: порох+редстоун", "§7свечение: иглобрюх. Нужна бутылка.");
+        stationSigns(w, -14, -72, "§b§l7 · КОТЁЛ",
+                "§7ПКМ по котлу с водой (нужна бутылка):",
+                "§7лечение: дыня + самородок + светопыль",
+                "§7стойкость: аметист + золото",
+                "§7скорость: сахар + редстоун",
+                "§7прыгучесть: лапка кролика + самородок",
+                "§7зрение: порох + редстоун",
+                "§7свечение: иглобрюх + самородок");
 
         // 8. bag
         chest(w, -14, GY + 1, -84, plugin.bag().bag(), plugin.bag().bag());
-        stationSigns(w, -14, -84, "§b§l8 · МЕШОК", "§7ПКМ — открыть 9 слотов.", "§7Содержимое хранится в предмете.", "§7Ломается рукой быстро.");
+        stationSigns(w, -14, -84, "§b§l8 · МЕШОК",
+                "§7ПКМ — открыть 9 слотов.",
+                "§7Содержимое хранится в предмете.");
     }
 
     // ---- right side: heat, group, magic, farming ----
 
     private void buildRight(World w) {
-        // 9. heat sources + furnace heaters
-        campfire(w, 15, GY + 1, 2, true);
-        campfire(w, 15, GY + 1, 0, true);
-        set(w, 15, GY + 1, -2, Material.FURNACE);
-        set(w, 13, GY + 1, 2, Material.BLAST_FURNACE);
-        set(w, 13, GY + 1, 0, Material.SMOKER);
-        set(w, 13, GY + 2, 0, Material.COPPER_BLOCK); // capped smoker: burns fuel without smelting
-        chest(w, 16, GY + 1, -2, new ItemStack(Material.COAL, 16), new ItemStack(Material.COPPER_BLOCK, 2));
-        set(w, 16, GY + 1, 0, Material.LANTERN);
-        set(w, 14, GY + 1, -2, Material.MAGMA_BLOCK);
-        // small lava well: 1 block deep, fenced off so nobody walks in
-        set(w, 13, GY, -2, Material.AIR);
-        set(w, 13, GY - 1, -2, Material.LAVA);
-        set(w, 12, GY + 1, -2, Material.NETHER_BRICK_FENCE);
-        set(w, 14, GY + 1, -2, Material.NETHER_BRICK_FENCE);
-        set(w, 13, GY + 1, -3, Material.NETHER_BRICK_FENCE);
-        set(w, 13, GY + 1, -1, Material.NETHER_BRICK_FENCE);
-        stationSigns(w, 14, 0, "§b§l9 · ПЕЧИ-ОБОГРЕВ", "§7Печь горит — греет комнату:", "§7печь R4 +6 · коптильня R4 +5", "§7плавильня R6 +8, уголь ×2.", "§7Медный блок СВЕРХУ — печь", "§7горит на одном топливе, без", "§7переплавки. Костёр/лава/фонарь —", "§7как раньше.");
+        // 9. heaters: furnace / smoker (+ copper cap) / blast furnace, plus old heat sources.
+        // Inside the pad (x 12..16, z -3..3); the signs are at x=11 (z +-2), so nothing sits at x<=11.
+        set(w, 12, GY + 1, -1, Material.FURNACE);
+        set(w, 13, GY + 1, 1, Material.BLAST_FURNACE);
+        set(w, 13, GY + 1, -2, Material.SMOKER);
+        set(w, 13, GY + 2, -2, Material.COPPER_BLOCK); // capped smoker: burns fuel without smelting
+        chest(w, 14, GY + 1, 1, new ItemStack(Material.COAL, 16), new ItemStack(Material.COPPER_BLOCK, 2));
+        set(w, 16, GY + 1, 1, Material.LANTERN);
+        set(w, 16, GY + 1, -1, Material.MAGMA_BLOCK);
+        campfire(w, 15, GY + 1, -1, true);
+        // small lava well at (15,2): 1 block deep, fenced off so nobody walks in
+        set(w, 15, GY, 2, Material.AIR);
+        set(w, 15, GY - 1, 2, Material.LAVA);
+        set(w, 14, GY + 1, 2, Material.NETHER_BRICK_FENCE);
+        set(w, 16, GY + 1, 2, Material.NETHER_BRICK_FENCE);
+        set(w, 15, GY + 1, 3, Material.NETHER_BRICK_FENCE);
+        set(w, 15, GY + 1, 1, Material.NETHER_BRICK_FENCE);
+        stationSigns(w, 14, 0, "§b§l9 · ПЕЧИ-ОБОГРЕВ",
+                "§7Печь горит с топливом — греет комнату:",
+                "§7печь +6 R4 · коптильня +5 R4",
+                "§7плавильня +8 R6, жжёт уголь ×2.",
+                "§7Медный блок сверху — печь горит",
+                "§7на одном топливе, без переплавки.",
+                "§7Костёр, лава, фонарь, магма —",
+                "§7греют как раньше.");
 
         // 10. great hearth
         campfire(w, 14, GY + 1, -12, true);
         chest(w, 15, GY + 1, -10, plugin.items().liveCoal().asQuantity(16));
-        stationSigns(w, 14, -12, "§b§l10 · БОЛЬШОЙ ОЧАГ", "§73+ игрока в радиусе 8, у каждого", "§74× живого угля, ПКМ по костру.", "§7−2 уровня фронта на 2 часа.");
+        stationSigns(w, 14, -12, "§b§l10 · БОЛЬШОЙ ОЧАГ",
+                "§73+ игрока в радиусе 8, у каждого",
+                "§74× живого угля, ПКМ по костру.",
+                "§7−2 уровня фронта на 2 часа.");
 
         // 11. hearth charm
         chest(w, 15, GY + 1, -22, plugin.hearthMagic().makeCharm(), plugin.hearthMagic().makeCharm(),
                 plugin.items().liveCoal().asQuantity(4));
         campfire(w, 12, GY + 1, -24, true);
-        stationSigns(w, 14, -24, "§b§l11 · ОЧАГОВЫЙ ОБЕРЕГ", "§7При обморожении: +25 тепла,", "§73 заряда. ПКМ по костру с живым", "§7углём — перезарядка (+1 за уголь).");
+        stationSigns(w, 14, -24, "§b§l11 · ОЧАГОВЫЙ ОБЕРЕГ",
+                "§7При обморожении: +25 тепла,",
+                "§73 заряда. ПКМ по костру с живым",
+                "§7углём — перезарядка (+1 за уголь).");
 
         // 12. thaw scroll
         chest(w, 15, GY + 1, -34, plugin.hearthMagic().makeScroll(), plugin.hearthMagic().makeScroll(), plugin.hearthMagic().makeScroll());
-        stationSigns(w, 14, -36, "§b§l12 · СВИТОК ОТТЕПЕЛИ", "§7ПКМ: оазис радиусом 12,", "§7+10°C на 15 минут вокруг.", "§7Спасает теплицу и тебя в стужу.");
+        stationSigns(w, 14, -36, "§b§l12 · СВИТОК ОТТЕПЕЛИ",
+                "§7ПКМ: оазис радиусом 12,",
+                "§7+10°C на 15 минут вокруг.",
+                "§7Спасает теплицу и тебя в стужу.");
 
         // 13. greenhouse: glass 7x7 with crops, plus an open control plot
         buildGreenhouse(w, 14, -48);
-        sign(w, 10, GY + 1, -50, BlockFace.WEST, "§b§l13 · ТЕПЛИЦА", "§7Растёт при ≥ +2°C. Стекло", "§7+10°C, утеплённое +14°C.", "§7Снаружи — контрольная грядка:");
-        sign(w, 10, GY + 1, -46, BlockFace.WEST, "§7на морозе не растёт.", "§7Заходи внутрь и проверяй рост.", "", "");
+        sign(w, 10, GY + 1, -46, BlockFace.WEST,
+                "§b§l13 · ТЕПЛИЦА", "§7Растёт при ≥ +2°C. Стекло",
+                "§7+10°C, утеплённое +14°C.", "§7Вход с западной стороны.");
+        sign(w, 10, GY + 1, -50, BlockFace.WEST,
+                "§7Снаружи — контрольная грядка:", "§7на морозе не растёт.",
+                "§7Заходи внутрь и проверь рост.");
 
         // 14. freezing water pond
         for (int x = 11; x <= 17; x++) for (int z = -63; z <= -57; z++) set(w, x, GY, z, Material.STONE);
         for (int x = 12; x <= 16; x++) for (int z = -62; z <= -58; z++) set(w, x, GY, z, Material.WATER);
-        stationSigns(w, 14, -60, "§b§l14 · ЗАМЁРЗШАЯ ВОДА", "§7На уровне 4+ вода рядом", "§7с игроком замерзает в лёд.", "§7Поставь /frost set 4 и подожди.");
+        stationSigns(w, 14, -60, "§b§l14 · ЗАМЁРЗШАЯ ВОДА",
+                "§7На уровне 4+ вода рядом",
+                "§7с игроком замерзает в лёд.",
+                "§7Поставь /frost set 4 и подожди.");
 
         // 15. all custom items
         chest(w, 15, GY + 1, -70,
@@ -306,10 +381,20 @@ public final class TestMap {
                 plugin.items().clothing(Items.FUR, "leggings"), plugin.items().clothing(Items.FUR, "boots"),
                 plugin.items().clothing(Items.FLAME, "helmet"), plugin.items().clothing(Items.FLAME, "chestplate"),
                 plugin.items().clothing(Items.FLAME, "leggings"), plugin.items().clothing(Items.FLAME, "boots"));
-        stationSigns(w, 14, -72, "§b§l15 · ВСЕ ПРЕДМЕТЫ", "§7В сундуках — все кастомные", "§7предметы для теста.", "§7/frost give <ник> <вид> — выдать.");
+        chest(w, 16, GY + 1, -70,
+                plugin.singleElytra().make(), new ItemStack(Material.FIREWORK_ROCKET, 16));
+        stationSigns(w, 14, -72, "§b§l15 · ВСЕ ПРЕДМЕТЫ",
+                "§7В сундуках — все кастомные предметы",
+                "§7и зимняя элитра (3 полёта) + ракеты.",
+                "§7/frost give <ник> <вид> — выдать.");
 
         // 16. hints
-        stationSigns(w, 14, -84, "§b§l16 · ЧТО ЕЩЁ ЕСТЬ", "§7Структуры: 4 хижины в мире world", "§7в 350–1200 бл. от спавна.", "§7Бураны — раз в 40–100 минут.", "§7/frost status — уровень, граница,", "§7тепло. /frost border — радиус.");
+        stationSigns(w, 14, -84, "§b§l16 · ЧТО ЕЩЁ ЕСТЬ",
+                "§7Структуры: 4 хижины в мире world",
+                "§7в 350–1200 бл. от спавна.",
+                "§7Бураны — раз в 40–100 минут.",
+                "§7/frost status — уровень, граница, тепло.",
+                "§7/frost border — радиус границы.");
     }
 
     private void buildGreenhouse(World w, int cx, int cz) {

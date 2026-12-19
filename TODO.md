@@ -14,3 +14,11 @@
 ## Отложено
 - [ ] TAB — ждём обнову под 26.4 (проверять время от времени)
 - [ ] Ресурспак для внешних игроков: нужен публичный URL (GitHub raw / хостинг) вместо 127.0.0.1
+
+## Сделано 19.12 (вечер, 0.2.0)
+- [x] Команды: понятный /frost with алиасами (help/h, status/st, set/уровень, give/выдать, items/виды, testmap/карта, cutscene/сцена, border/граница, snow/снег, auto/авто, showcase/демо, reload/rl, selftest/тест), tab-completion, алиасы /ff и /frostfront
+- [x] /frost help — подробная справка; /frost items — список видов; give принимает количество 1–64
+- [x] Тест-карта: таблички переставлены (южная — заголовок+3 строки, северная — продолжение 4 строки), все тексты ≤7 строк, стенд 9 без наложений, элитра+ракеты на стенде 15
+- [x] Тесты JUnit 6 (32 теста: FrontLogic, WarmthMath, Heaters, FrostCommand, State/Level), вынесены чистые классы FrontLogic и WarmthMath
+- [x] MCP-сервер tools/maven-mcp (mvn_package, mvn_test, surefire_report, deploy_jar, server_command, server_status, server_players) зарегистрирован в .mcp.json
+- [x] Версия 0.2.0

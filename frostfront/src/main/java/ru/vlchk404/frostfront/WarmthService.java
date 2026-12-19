@@ -192,43 +192,10 @@ public final class WarmthService implements Listener {
             // Warmth dynamics.
             boolean fullFlame = clothing.isFullFlame(p);
             int lvl = Math.max(0, Math.min(5, state.effectiveLevel()));
-            if (heatBlocks >= 3.0) {
-                // next to a fire: always warms up
-                s.warmth = Math.min(100.0, s.warmth + cfg.warmFire);
-            } else if (sheltered) {
-                if (eff >= cfg.warmHysteresis) {
-                    s.warmth = Math.min(100.0, s.warmth + cfg.warmShelter);
-                } else {
-                    double below = cfg.warmHysteresis - eff;
-                    double rate = cfg.coolingPerDegree * 0.5;
-                    if (depth > 0) rate *= 0.7;
-                    s.warmth = Math.max(0.0, s.warmth - below * rate);
-                }
-            } else {
-                // outdoors: always losing warmth at this frost level, faster when colder
-                boolean protectedSet = fullFlame && lvl >= 4;
-                if (!protectedSet) {
-                    double drain = cfg.outsideDrain[lvl];
-                    if (eff < -10) drain *= 1.0 + (-10 - eff) * cfg.lowTempDrainBoost;
-                    // clothes slow the loss: 2% per degree, capped
-                    double red = Math.min(cfg.clothingDrainReductionCap,
-                            clothes * cfg.clothingDrainReductionPerDegree);
-                    drain *= (1.0 - red);
-                    // movement: running slows the chill, standing still speeds it up
-                    if (p.isSprinting()) drain *= cfg.moveDrainSprint;
-                    else if (s.moveSpeed > 0.5) drain *= cfg.moveDrainWalk;
-                    else drain *= cfg.moveDrainStill;
-                    // elytra: the faster you fly, the faster you freeze (and rockets cost gunpowder)
-                    if (cfg.elytraEnabled && p.isGliding()) drain *= cfg.elytraGlideDrainMult;
-                    s.warmth = Math.max(0.0, s.warmth - drain);
-                } else if (eff >= cfg.warmHysteresis) {
-                    s.warmth = Math.min(100.0, s.warmth + cfg.warmOutdoor);
-                }
-                // underground still softens the bite
-                if (depth > 0 && !protectedSet) {
-                    s.warmth = Math.min(100.0, s.warmth + 0.3);
-                }
-            }
+            double next = WarmthMath.nextWarmth(cfg, s.warmth, lvl, eff, clothes, heatBlocks, sheltered,
+                    depth, fullFlame, p.isSprinting(), s.moveSpeed > 0.5,
+                    cfg.elytraEnabled && p.isGliding());
+            s.warmth = next;
 
             // Hearth charm: when warmth would hit zero, spend a charge instead of freezing.
             if (s.warmth <= 0 && hearthMagic.trySave(p)) {

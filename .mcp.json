@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "maven-frostfront": {
+      "type": "stdio",
+      "command": "C:\\Python313\\python.exe",
+      "args": ["-B", "E:\\AI_files\\Claude\\winter-server\\tools\\maven-mcp\\server.py"],
+      "env": {}
+    }
+  }
+}

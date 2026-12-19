@@ -140,7 +140,9 @@ public final class FrostFrontPlugin extends JavaPlugin {
         }, this);
         recipes.register();
         if (getCommand("frost") != null) {
-            getCommand("frost").setExecutor(new FrostCommand(this, cfg, state, scheduler, warmth, clothing, cutscene, climate, items, handWarmer, showcase));
+            FrostCommand fc = new FrostCommand(this, cfg, state, warmth, cutscene, items, showcase);
+            getCommand("frost").setExecutor(fc);
+            getCommand("frost").setTabCompleter(fc);
         }
     }
 

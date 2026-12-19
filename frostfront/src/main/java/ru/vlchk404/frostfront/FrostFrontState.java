@@ -31,6 +31,11 @@ public final class FrostFrontState {
     private int lastBorderRadius = -1;
     private final java.util.Set<String> gifted = new java.util.HashSet<>();
     private final java.util.List<Oasis> oases = new java.util.ArrayList<>();
+    // Package-private ctor for unit tests: no plugin, save() becomes a no-op.
+    FrostFrontState() {
+        this.plugin = null;
+        this.file = null;
+    }
 
     /** A temporary warm spot from the thaw scroll: centre, radius, bonus and expiry. */
     public static final class Oasis {
@@ -52,6 +57,7 @@ public final class FrostFrontState {
     }
 
     public void load() {
+        if (file == null) return;
         if (!file.exists()) {
             seasonStart = LocalDate.now().toString();
             save();
@@ -91,6 +97,7 @@ public final class FrostFrontState {
     }
 
     public void save() {
+        if (file == null) return;
         try {
             if (!plugin.getDataFolder().exists()) plugin.getDataFolder().mkdirs();
             FileConfiguration y = new YamlConfiguration();
@@ -148,10 +155,14 @@ public final class FrostFrontState {
 
     /** Temporary reduction of the frost level (great hearth). */
     public int effectiveLevel() {
-        long now = System.currentTimeMillis();
+        return effectiveLevelAt(System.currentTimeMillis());
+    }
+
+    /** Effective level at a given epoch-ms instant (pure, testable). */
+    public int effectiveLevelAt(long nowMs) {
         int l = level;
-        if (now < tempDropUntil) l -= tempDropLevels;
-        if (now < eventUntil) l += eventBoost;
+        if (nowMs < tempDropUntil) l -= tempDropLevels;
+        if (nowMs < eventUntil) l += eventBoost;
         return Math.max(0, Math.min(5, l));
     }
 

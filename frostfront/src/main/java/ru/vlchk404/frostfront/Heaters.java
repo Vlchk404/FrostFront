@@ -126,7 +126,19 @@ public final class Heaters {
         Def d = defs.get(b.getType());
         if (d == null || !enabled) return 0;
         if (!isLit(b)) return 0;
-        return d.heat + (isCapped(b) ? d.capHeat : 0);
+        return heat(d, isCapped(b));
+    }
+
+    /** Pure heat calculation: base heat of a lit heater plus the copper-cap bonus. */
+    public static double heat(Def d, boolean capped) {
+        if (d == null) return 0;
+        return d.heat + (capped ? d.capHeat : 0);
+    }
+
+    /** Pure burn duration in ticks for a fuel item at a heater's burn rate. */
+    public static int burnTicks(int fuelTicks, double burnRate) {
+        double rate = Math.max(0.1, burnRate);
+        return (int) Math.min(32000, Math.max(20, Math.round(fuelTicks / rate)));
     }
 
     public double radiusOf(Block b) {
@@ -170,7 +182,7 @@ public final class Heaters {
         if (fuel == null || fuel.getType().isAir()) return;
         int ticks = fuelTicks(fuel);
         if (ticks <= 0) return;
-        int burn = (int) Math.min(32000, Math.max(20, Math.round(ticks / Math.max(0.1, d.burnRate))));
+        int burn = burnTicks(ticks, d.burnRate);
         fuel.setAmount(fuel.getAmount() - 1);
         inv.setFuel(fuel.getAmount() <= 0 ? null : fuel);
         f.setBurnTime((short) burn);
