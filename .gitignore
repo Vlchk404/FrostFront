@@ -12,3 +12,8 @@ datapacks/
 pack/FrostFront-Pack-*.zip
 pack/src/
 pack/local_sack/
+
+# Supplementaries sack assets are private-overlay only (pack/local_sack/)
+pack/resourcepack/assets/frostfront/models/block/
+pack/resourcepack/assets/frostfront/textures/block/
+pack/resourcepack/assets/frostfront/textures/gui/
