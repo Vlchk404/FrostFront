@@ -1,0 +1,14 @@
+name: FrostFront
+version: 0.1.0
+main: ru.vlchk404.frostfront.FrostFrontPlugin
+api-version: '26.4'
+description: Глобальный морозный фронт, тепло тела, одежда и теплицы
+authors: [Vlchk404]
+commands:
+  frost:
+    description: Управление морозным фронтом
+    usage: /frost <status|set|auto|give|cutscene|snow|showcase|testmap|border|reload|selftest>
+    permission: frostfront.admin
+permissions:
+  frostfront.admin:
+    default: op

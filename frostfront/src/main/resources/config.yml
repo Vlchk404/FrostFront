@@ -1,0 +1,299 @@
+# FrostFront — настройки
+# Температуры в градусах, тепло тела 0..100
+
+warmth:
+  start: 100.0
+  cooling-per-degree: 0.35    # на сколько падает тепло в секунду на каждый градус ниже -2
+  warm-hysteresis: -2.0        # при ощущаемой температуре >= этого значения тепло растёт
+  warm-fire: 5.0               # восстановление в секунду у огня (источник тепла >= 3)
+  warm-shelter: 2.0            # восстановление в секунду в помещении
+  warm-outdoor: 0.8            # восстановление в секунду на улице
+  wet-seconds: 25              # сколько сохнешь после воды
+  wet-penalty: -3.0            # к ощущаемой температуре, пока мокрый
+  wet-clothes-factor: 0.5      # мокрая одежда греет вполовину
+  # На улице (вне укрытия) тепло всегда падает; скорость — очков тепла в секунду по уровню фронта.
+  # Уровни 4 и 5 не отнимают тепло, только если надет полный пламенный набор (3-й уровень одежды).
+  # Подобрано так, чтобы было лёгкое давление, но не душно (см. расчёт в README):
+  # в стёганой одежде шагом полное тепло -> обморожение (100 -> 15):
+  # ур.0 ~37 мин · ур.1 ~15 мин · ур.2 ~7.5 мин · ур.3 ~4.5 мин (в меху 6) ·
+  # ур.4 ~2.5 мин (в меху 3.4) · ур.5 ~2 мин в меху; в полном пламенном наборе 4-5 не мёрзнет.
+  outside-drain:
+    0: 0.06
+    1: 0.15
+    2: 0.30
+    3: 0.50
+    4: 0.90
+    5: 1.60
+  low-temp-drain-boost: 0.05   # +5% скорости за каждый градус ощущаемой ниже -10
+  # Одежда замедляет охлаждение на улице: доля за каждый градус тепла одежды, но не больше cap
+  clothing-drain-reduction-per-degree: 0.02
+  clothing-drain-reduction-cap: 0.7
+  # Движение: бег/ходьба замедляют охлаждение, стояние на месте ускоряет
+  movement-drain:
+    still: 1.15
+    walk: 0.85
+    sprint: 0.65
+
+# Тепло от предметов в руках (лучший из двух рук)
+# Тепло от чужих предметов в руках (игроки рядом)
+nearby-held-items:
+  enabled: true
+  radius: 3.0               # блоков; чем ближе, тем сильнее
+  falloff: 0.2              # доля тепла на краю радиуса
+  include-hand-warmer: false  # грелка греет только своего хозяина (или вплотную)
+
+held-items:
+  enabled: true
+  items:
+    TORCH: 3.0
+    SOUL_TORCH: 2.0
+    LANTERN: 4.0
+    SOUL_LANTERN: 3.0
+    MAGMA_BLOCK: 4.0
+    LAVA_BUCKET: 5.0
+    BLAZE_ROD: 3.0
+    BLAZE_POWDER: 2.0
+
+# Ванильная кожаная броня тоже греет (если на предмете нет своего тега тепла)
+leather:
+  helmet: 1.0
+  chest: 2.0
+  legs: 2.0
+  boots: 1.0
+
+weather:
+  storm-from-level: 1        # с этого уровня фронта включается снег (нужен датапак на холодные биомы)
+  snow-particles: true
+  # шанс, что очередной слой снега образуется на земле, по уровню фронта (0..1)
+  snow-accumulation-chance:
+    0: 0.0
+    1: 0.05
+    2: 0.25
+    3: 0.5
+    4: 0.85
+    5: 1.0
+
+thresholds:
+  chilly: 70.0
+  hypothermia: 40.0
+  frostbite: 15.0
+  dead: 0.0
+
+effects:
+  hypothermia-slow: 0
+  hypothermia-fatigue: 0
+  frostbite-slow: 1
+  frostbite-fatigue: 1
+  frostbite-damage-every-ticks: 100
+  frostbite-damage: 1.0
+  dead-damage: 2.0
+
+shelter:
+  roof-scan-height: 16         # сколько блоков вверх искать крышу
+  roof-radius: 1               # крыша считается только если накрыто всё 3x3 над игроком
+  wall-scan-radius: 5          # радиус поиска стен
+  wall-height: 2               # стена должна быть минимум на 2 блока в высоту (дырка в 1 блок не укрытие)
+  room-bonus: 3.0
+  depth-step: 10               # каждые N блоков глубины +1
+  depth-start-y: 50
+  depth-max: 5.0
+
+heat-sources:
+  # материал: [тепло, радиус]. Сила убывает с расстоянием: у самого блока — полная,
+  # на краю радиуса — heat-falloff от полной.
+  # Печи (FURNACE / SMOKER / BLAST_FURNACE) считаются отдельно — см. раздел heaters.
+  heat-falloff: 0.25
+  CAMPFIRE: [6.0, 4]
+  SOUL_CAMPFIRE: [5.0, 4]
+  LANTERN: [1.0, 2]
+  SOUL_LANTERN: [1.0, 2]
+  MAGMA_BLOCK: [4.0, 3]
+  LAVA: [8.0, 3]
+  CAMPFIRE_UNLIT: [0.0, 0]
+
+hot-food:
+  MUSHROOM_STEW: 25.0
+  RABBIT_STEW: 30.0
+  BEETROOT_SOUP: 20.0
+  BAKED_POTATO: 10.0
+
+greenhouse:
+  enabled: true
+  grow-min-temp: 2.0           # ниже — растения не растут
+  glass-bonus: 10.0            # крыша из стекла (>=80%)
+  insulated-glass-bonus: 14.0  # утеплённое стекло (LIGHT_GRAY_STAINED_GLASS и TINTED_GLASS)
+  glass-materials:
+    - GLASS
+    - GLASS_PANE
+    - WHITE_STAINED_GLASS
+    - LIGHT_GRAY_STAINED_GLASS
+    - TINTED_GLASS
+  insulated-glass-materials:
+    - LIGHT_GRAY_STAINED_GLASS
+    - TINTED_GLASS
+
+# Грелка для рук: заряд (0..100), тратится когда грелка при тебе (в руке или слотах 1-2),
+# заряжается у огня. Пока заряд > 0 — даёт тепло и защищает руки от замедления копания.
+hand-warmer:
+  enabled: true
+  capacity: 100.0
+  drain-per-second: 0.25        # ~6-7 минут работы
+  recharge-per-second: 3.0      # ~33 секунды у огня
+  recharge-min-heat: 3.0        # источник тепла не слабее костра
+  warmth: 2.0
+
+# Костры и печи требуют топлива: без него гаснут. Топливо кладётся ПКМ по костру.
+campfire:
+  enabled: true
+  initial-fuel-seconds: 600     # только что поставленный/зажжённый костёр
+  touch-interval-ticks: 40      # как часто проверяем костры рядом с игроками
+  fuels:
+    COAL: 300
+    CHARCOAL: 240
+    LIVE_COAL: 900
+    STICK: 30
+    OAK_PLANKS: 120
+    OAK_LOG: 240
+    OAK_SLAB: 60
+
+# Пар изо рта на морозе и предупреждения при смене состояния
+breath:
+  enabled: true
+  particle-interval-ticks: 40
+  min-felt-temp: -5.0
+
+# Замерзание воды на сильных морозах (лёгкая эмуляция вокруг игроков)
+freeze-water:
+  enabled: true
+  from-level: 4
+  radius: 8
+  attempts-per-player: 8        # случайных точек за попытку
+  interval-ticks: 100
+
+hands:
+  # Без грелки для рук с этого уровня фронта начинается замедление копания (руки мёрзнут)
+  mining-fatigue-from-level: 3
+  mining-fatigue-amplifier: 0
+  # Замедление копания работает и в помещении, если там нет тепла (источника >= 3)
+  only-when-cold: true
+
+# Печи-источники тепла: горят только с топливом, греют комнату.
+# ПКМ по холодной печи топливом — растопить (ПКМ с Shift — открыть печь как обычно).
+# Плита сверху (железный/медный блок) — печь работает без переплавки, просто сжигает топливо.
+heaters:
+  enabled: true
+  cap-blocks:
+    - IRON_BLOCK
+    - COPPER_BLOCK
+  types:
+    FURNACE:        {heat: 6.0, radius: 4, burn-rate: 1.0, cap-heat: 2.0}
+    SMOKER:         {heat: 5.0, radius: 4, burn-rate: 1.0, cap-heat: 2.0}
+    BLAST_FURNACE:  {heat: 8.0, radius: 6, burn-rate: 2.0, cap-heat: 1.0}
+  # длительность горения топлива в тиках (1 уголь = 80 сек у обычной печи)
+  fuels:
+    COAL: 1600
+    CHARCOAL: 1600
+    LIVE_COAL: 4800
+    BLAZE_ROD: 2400
+
+# Животные: шанс, что естественный спавн животного пройдёт, по уровню фронта.
+# С 4 уровня новых животных не появляется.
+animals:
+  spawn-chance:
+    0: 1.0
+    1: 0.7
+    2: 0.4
+    3: 0.15
+    4: 0.0
+    5: 0.0
+
+# Граница мира: стартовый радиус и рост по дням сезона (радиус в блоках).
+# Старт 1000 (дни 1-2: ресурсов хватает), с 3-го дня (Иней) ресурсы начинают
+# таять, а граница открывает новые земли: шаг 100, потом 50/день.
+border:
+  enabled: true
+  start-radius: 1000
+  grow-seconds: 30
+  schedule:
+    - {day: 1, radius: 1000}
+    - {day: 4, radius: 1100}
+    - {day: 6, radius: 1200}
+    - {day: 8, radius: 1300}
+    - {day: 10, radius: 1400}
+    - {day: 12, radius: 1500}
+    - {day: 14, radius: 1600}
+    - {day: 16, radius: 1750}
+    - {day: 18, radius: 1900}
+    - {day: 20, radius: 2100}
+
+# Элитра: крафт дешёвый (мембраны фантомов), но в полёте на улице тепло уходит быстрее
+elytra:
+  enabled: true
+  glide-drain-mult: 2.0
+
+# Стартовый набор, который выдаётся один раз при первом входе игрока.
+admin-gift:
+  - thermometer
+  - quilted-helmet
+  - quilted-chestplate
+  - quilted-leggings
+  - quilted-boots
+
+front:
+  auto: true                   # расписание по дням сезона
+  season-start: ""             # дата старта (ISO), пусто — сегодня при первом запуске
+  # день сезона (1-й день = день старта): уровень
+  schedule:
+    - {day: 1, level: 0}
+    - {day: 3, level: 1}
+    - {day: 5, level: 2}
+    - {day: 7, level: 3}
+    - {day: 10, level: 4}
+    - {day: 13, level: 5}
+    - {day: 15, level: 0}
+    - {day: 17, level: 4}
+    - {day: 19, level: 5}
+    - {day: 20, level: 0}
+
+# Случайные события фронта: буран на несколько минут усиливает мороз на 1 уровень
+events:
+  enabled: true
+  min-minutes: 40              # минимальный интервал между буранами
+  max-minutes: 100
+  duration-seconds: 300        # сколько длится буран
+
+# Большой очаг: 3+ игрока, 4 живого угля с каждого, огонь на 2 часа
+great-hearth:
+  min-players: 3
+  radius: 8
+  cost: 4
+  drop-levels: 2
+  duration-minutes: 120
+
+# Очаговый оберег: при обморожении тратит заряд и возвращает тепло
+hearth-charm:
+  enabled: true
+  max-charges: 3
+  restore: 25.0
+
+# Свиток оттепели: оазис с бонусом к температуре на время
+thaw-scroll:
+  enabled: true
+  radius: 12
+  bonus: 10.0
+  duration-minutes: 15
+
+cutscene:
+  enabled: true
+  duration-ticks: 140
+  first-lutoy-ticks: 220
+
+visibility:
+  enabled: true                # эмуляция метели через sendViewDistance
+  by-level:
+    0: 10
+    1: 10
+    2: 9
+    3: 8
+    4: 7
+    5: 5

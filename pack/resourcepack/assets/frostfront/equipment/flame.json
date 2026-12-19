@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "frostfront:flame"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "frostfront:flame"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "frostfront:flame"
+      }
+    ]
+  }
+}

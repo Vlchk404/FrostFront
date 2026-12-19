@@ -1,0 +1,14 @@
+FrostFront resource pack — credits
+
+Clothing textures:
+  Fur armour textures — Frostiful (c) TheDeathlyCow, licensed under LGPL-3.0.
+  https://github.com/TheDeathlyCow/frostiful
+  Recoloured trims (quilted, fur, flame) — derivative works, same license.
+
+Sack textures and models:
+  Supplementaries (c) MehVahdJukaar et al., https://github.com/MehVahdJukaar/Supplementaries
+  Used under the Supplementaries Team License for private, non-commercial use.
+  Not for redistribution.
+
+Other textures:
+  Generated for FrostFront.
