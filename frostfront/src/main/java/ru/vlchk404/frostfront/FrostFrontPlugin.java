@@ -82,11 +82,11 @@ public final class FrostFrontPlugin extends JavaPlugin {
         climate.setHeaters(heaters);
         animalSpawns = new AnimalSpawns(cfg, state, heaters);
         border = new Border(this, cfg, state);
+        items = new Items(this);
         singleElytra = new SingleUseElytra(this, items);
         clothing = new Clothing(this, cfg);
         visibility = new Visibility(this, cfg);
         cutscene = new Cutscene(this, cfg, state);
-        items = new Items(this);
         handWarmer = new HandWarmer(this, cfg, items);
         hearthMagic = new HearthMagic(this, cfg, state, items);
         warmth = new WarmthService(this, cfg, state, climate, clothing, cutscene, handWarmer, hearthMagic);
