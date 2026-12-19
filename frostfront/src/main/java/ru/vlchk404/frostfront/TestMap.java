@@ -254,8 +254,8 @@ public final class TestMap {
         set(w, 15, GY + 1, -2, Material.FURNACE);
         set(w, 13, GY + 1, 2, Material.BLAST_FURNACE);
         set(w, 13, GY + 1, 0, Material.SMOKER);
-        set(w, 13, GY + 2, 0, Material.IRON_BLOCK); // capped smoker: burns without smelting
-        chest(w, 16, GY + 1, -2, new ItemStack(Material.COAL, 16));
+        set(w, 13, GY + 2, 0, Material.COPPER_BLOCK); // capped smoker: burns fuel without smelting
+        chest(w, 16, GY + 1, -2, new ItemStack(Material.COAL, 16), new ItemStack(Material.COPPER_BLOCK, 2));
         set(w, 16, GY + 1, 0, Material.LANTERN);
         set(w, 14, GY + 1, -2, Material.MAGMA_BLOCK);
         // small lava well: 1 block deep, fenced off so nobody walks in
@@ -265,7 +265,7 @@ public final class TestMap {
         set(w, 14, GY + 1, -2, Material.NETHER_BRICK_FENCE);
         set(w, 13, GY + 1, -3, Material.NETHER_BRICK_FENCE);
         set(w, 13, GY + 1, -1, Material.NETHER_BRICK_FENCE);
-        stationSigns(w, 14, 0, "§b§l9 · ПЕЧИ-ОБОГРЕВ", "§7ПКМ углём — растопить печь.", "§7Печь R4 +6 · коптильня R4 +5", "§7плавильня R6 +8, уголь ×2.", "§7Сверху железный блок — печь", "§7горит без переплавки. Костёр,", "§7лава, фонарь — как раньше.");
+        stationSigns(w, 14, 0, "§b§l9 · ПЕЧИ-ОБОГРЕВ", "§7Печь горит — греет комнату:", "§7печь R4 +6 · коптильня R4 +5", "§7плавильня R6 +8, уголь ×2.", "§7Медный блок СВЕРХУ — печь", "§7горит на одном топливе, без", "§7переплавки. Костёр/лава/фонарь —", "§7как раньше.");
 
         // 10. great hearth
         campfire(w, 14, GY + 1, -12, true);
