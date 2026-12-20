@@ -26,6 +26,10 @@ public final class SnowAccumulation implements Listener {
     public void onForm(BlockFormEvent e) {
         Material m = e.getNewState().getType();
         if (m != Material.SNOW && m != Material.SNOW_BLOCK) return;
+        if (state.snowDisabled()) {
+            e.setCancelled(true);
+            return;
+        }
         int lvl = Math.max(0, Math.min(5, state.effectiveLevel()));
         double chance = cfg.snowAccumulationChance[lvl];
         if (chance <= 0) {

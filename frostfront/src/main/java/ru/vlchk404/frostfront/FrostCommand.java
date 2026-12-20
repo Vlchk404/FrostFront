@@ -164,6 +164,9 @@ public final class FrostCommand implements CommandExecutor, TabCompleter {
         msg(s, "§7Фронт: §f" + l.level + " §7(" + l.color + l.title + "§7)§8 · §7эффективный: §f" + state.effectiveLevel());
         String drop = state.tempDropUntil() > System.currentTimeMillis() ? " §8(временная оттепель)" : "";
         msg(s, "§7День сезона: §f" + plugin.seasonDay() + drop + " §8· §7старт: §f" + state.seasonStart());
+        if (plugin.frontEvents().active()) {
+            msg(s, "§cБуран: §fещё " + plugin.frontEvents().remainingSeconds() + " с §8(+1 уровень)");
+        }
         msg(s, "§7Авто: " + (cfg.auto && state.auto() ? "§aвкл" : "§cвыкл") + " §8· §7точек расписания: §f" + cfg.schedule.size());
         if (cfg.borderEnabled) {
             int radius = plugin.border().radiusForDay(plugin.seasonDay());
@@ -301,7 +304,9 @@ public final class FrostCommand implements CommandExecutor, TabCompleter {
             int batch = Math.min(left, item.getMaxStackSize() > 0 ? item.getMaxStackSize() : 64);
             org.bukkit.inventory.ItemStack copy = item.clone();
             copy.setAmount(batch);
-            p.getInventory().addItem(copy);
+            for (org.bukkit.inventory.ItemStack rest : p.getInventory().addItem(copy).values()) {
+                p.getWorld().dropItemNaturally(p.getLocation(), rest);
+            }
             left -= batch;
         }
         String name = item.getItemMeta() != null && item.getItemMeta().getDisplayName() != null
@@ -347,7 +352,9 @@ public final class FrostCommand implements CommandExecutor, TabCompleter {
             }
             lv = parsed;
         }
-        cutscene.play(lv, lv == 0 ? 0 : lv - 1, false);
+        int current = state.effectiveLevel();
+        int from = current == lv ? (lv == 0 ? 1 : lv - 1) : current;
+        cutscene.play(lv, from, false);
         FrostLevel fl = FrostLevel.of(lv);
         msg(s, "§aКат-сцена: уровень " + lv + " (" + fl.color + fl.title + "§a)");
     }

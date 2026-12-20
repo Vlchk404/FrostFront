@@ -35,40 +35,37 @@ public final class GreenhouseListener implements Listener {
     public double localTemp(World w, Location loc) {
         if (!cfg.greenhouseEnabled) return 100;
         double air = climate.airTemp(w, loc, FrostLevel.of(state.effectiveLevel()));
+        Material roof = roofBlock(w, loc);
         double bonus = 0;
-        if (hasGlassRoof(w, loc)) {
-            bonus = cfg.glassBonus;
-            if (isInsulated(w, loc)) bonus = cfg.insulatedGlassBonus;
+        if (roof != null && cfg.glassMaterials.contains(roof.name())) {
+            bonus = cfg.insulatedGlassMaterials.contains(roof.name()) ? cfg.insulatedGlassBonus : cfg.glassBonus;
         }
         double heat = climate.heatFromBlocks(w, loc);
         double oasis = state.oasisBonus(w, loc);
         return air + bonus + heat + oasis;
     }
 
-    private boolean isInsulated(World w, Location loc) {
+    /**
+     * The first block that actually roofs the column above the crop: the lowest
+     * solid block or glass block within 16 blocks. Non-solid, non-glass blocks
+     * (snow layers, tall grass) are transparent to the greenhouse roof.
+     */
+    private Material roofBlock(World w, Location loc) {
         int x = loc.getBlockX(), y = loc.getBlockY(), z = loc.getBlockZ();
-        for (int dy = 1; dy <= 16; dy++) {
-            Block b = w.getBlockAt(x, y + dy, z);
-            if (!b.isEmpty() && b.getType().name().contains("TINTED_GLASS")) return true;
-        }
-        return false;
-    }
-
-    /** Roof above the block: at least 80% glass (or pane / stained glass) among non-air blocks. */
-    public boolean hasGlassRoof(World w, Location loc) {
-        int x = loc.getBlockX(), y = loc.getBlockY(), z = loc.getBlockZ();
-        boolean foundGlass = false;
-        int solid = 0, glass = 0;
         for (int dy = 1; dy <= 16; dy++) {
             Block b = w.getBlockAt(x, y + dy, z);
             if (b.isEmpty()) continue;
-            if (!b.isSolid() && !b.getType().name().contains("GLASS")) continue;
-            solid++;
-            String n = b.getType().name();
-            if (cfg.glassMaterials.contains(n)) glass++;
-            if (glass > 0 && solid > 0 && (double) glass / solid >= 0.8) foundGlass = true;
+            Material m = b.getType();
+            if (cfg.glassMaterials.contains(m.name())) return m;
+            if (b.isSolid()) return m;
         }
-        return foundGlass && solid > 0 && (double) glass / solid >= 0.8;
+        return null;
+    }
+
+    /** Roof above the block is glass (any configured glass material). */
+    public boolean hasGlassRoof(World w, Location loc) {
+        Material m = roofBlock(w, loc);
+        return m != null && cfg.glassMaterials.contains(m.name());
     }
 
     @EventHandler(priority = EventPriority.HIGH)

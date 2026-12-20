@@ -60,16 +60,14 @@ public final class Heaters {
         defs.put(Material.SMOKER, new Def(5.0, 4.0, 1.0, 2.0));
         defs.put(Material.BLAST_FURNACE, new Def(8.0, 6.0, 2.0, 1.0));
         // config overrides: heaters.types.<block>.heat/radius/burn-rate/cap-heat
-        for (Material m : defs.keySet()) {
+        for (Material m : new HashSet<>(defs.keySet())) {
             String p = "heaters.types." + m.name() + ".";
             Def d = defs.get(m);
-            if (cfg.raw.contains(p + "heat")) {
-                defs.put(m, new Def(
-                        cfg.raw.getDouble(p + "heat", d.heat),
-                        cfg.raw.getDouble(p + "radius", d.radius),
-                        cfg.raw.getDouble(p + "burn-rate", d.burnRate),
-                        cfg.raw.getDouble(p + "cap-heat", d.capHeat)));
-            }
+            defs.put(m, new Def(
+                    cfg.raw.getDouble(p + "heat", d.heat),
+                    cfg.raw.getDouble(p + "radius", d.radius),
+                    cfg.raw.getDouble(p + "burn-rate", d.burnRate),
+                    cfg.raw.getDouble(p + "cap-heat", d.capHeat)));
         }
         for (String s : cfg.heaterCapBlocks) {
             try {
@@ -152,9 +150,9 @@ public final class Heaters {
 
     // ---- events ----
 
-    /** Once a second: keep capped heaters burning from the fuel slot, even with nothing to smelt. */
-    public void tick() {
-        if (!enabled) return;
+    /** Every other second: keep capped heaters burning from the fuel slot, even with nothing to smelt. */
+    public void tick(int secondCounter) {
+        if (!enabled || secondCounter % 2 != 0) return;
         Set<String> seen = new HashSet<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
             var base = p.getLocation().getChunk();
@@ -186,6 +184,10 @@ public final class Heaters {
         fuel.setAmount(fuel.getAmount() - 1);
         inv.setFuel(fuel.getAmount() <= 0 ? null : fuel);
         f.setBurnTime((short) burn);
+        if (b.getBlockData() instanceof org.bukkit.block.data.Lightable l && !l.isLit()) {
+            l.setLit(true);
+            b.setBlockData(l);
+        }
         f.update(true, false);
     }
 }

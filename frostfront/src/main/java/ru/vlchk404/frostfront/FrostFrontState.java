@@ -171,6 +171,15 @@ public final class FrostFrontState {
         eventUntil = System.currentTimeMillis() + millis;
     }
 
+    public long eventUntil() { return eventUntil; }
+    public int eventBoost() { return eventBoost; }
+
+    /** Clears a finished event boost (keeps the stored state tidy on restart). */
+    public void clearEvent() {
+        eventBoost = 0;
+        eventUntil = 0;
+    }
+
     public boolean snowDisabled() { return snowDisabled; }
     public void setSnowDisabled(boolean v) { snowDisabled = v; }
 

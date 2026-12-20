@@ -1,5 +1,5 @@
 name: FrostFront
-version: 0.2.0
+version: 0.3.0
 main: ru.vlchk404.frostfront.FrostFrontPlugin
 api-version: '26.4'
 description: Глобальный морозный фронт, тепло тела, одежда и теплицы

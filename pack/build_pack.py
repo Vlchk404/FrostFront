@@ -11,7 +11,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.join(HERE, "resourcepack")
 LOCAL = os.path.join(HERE, "local_sack")
-OUT = os.path.join(HERE, "FrostFront-Pack-0.1.0.zip")
+OUT = os.path.join(HERE, "FrostFront-Pack-0.2.0.zip")
 
 
 def collect(root):

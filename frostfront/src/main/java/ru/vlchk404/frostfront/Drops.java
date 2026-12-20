@@ -1,15 +1,18 @@
 package ru.vlchk404.frostfront;
 
+import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Drops: frozen mobs carry fur hides.
@@ -56,6 +59,26 @@ public final class Drops implements Listener {
     }
 
     private int roll(double chance) {
-        return Math.random() < Math.min(1.0, chance) ? 1 : 0;
+        return ThreadLocalRandom.current().nextDouble() < Math.min(1.0, chance) ? 1 : 0;
+    }
+
+    /**
+     * Foraging: tall and short grass in the wild occasionally yields winter herbs.
+     * Flax 7%, thyme 6%, cotton grass 5% — one roll per broken plant.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBreakGrass(BlockBreakEvent e) {
+        Material m = e.getBlock().getType();
+        if (m != Material.SHORT_GRASS && m != Material.TALL_GRASS
+                && m != Material.FERN && m != Material.LARGE_FERN) return;
+        double r = ThreadLocalRandom.current().nextDouble();
+        ItemStack drop = r < 0.07 ? items.flax()
+                : r < 0.13 ? items.thyme()
+                : r < 0.18 ? items.cottonGrass()
+                : null;
+        if (drop != null) {
+            e.getBlock().getWorld().dropItemNaturally(
+                    e.getBlock().getLocation().add(0.5, 0.3, 0.5), drop);
+        }
     }
 }

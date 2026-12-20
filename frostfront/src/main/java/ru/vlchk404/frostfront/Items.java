@@ -118,6 +118,7 @@ public final class Items {
             m.getPersistentDataContainer().set(keyItem, PersistentDataType.STRING, "thermometer");
             s.setItemMeta(m);
         }
+        applyModel(s, "thermometer");
         return s;
     }
 
@@ -130,6 +131,7 @@ public final class Items {
             m.getPersistentDataContainer().set(keyItem, PersistentDataType.STRING, "barometer");
             s.setItemMeta(m);
         }
+        applyModel(s, "barometer");
         return s;
     }
 
@@ -162,6 +164,7 @@ public final class Items {
             m.getPersistentDataContainer().set(keyItem, PersistentDataType.STRING, "tea");
             s.setItemMeta(m);
         }
+        applyModel(s, "tea");
         return s;
     }
 
@@ -275,7 +278,10 @@ public final class Items {
         if (m != null) {
             double warmth = tier.warmthOf(part);
             m.setDisplayName(tier.color + tier.title + " " + tier.partName(part));
-            m.setLore(java.util.List.of("§7Тепло: §b+" + (int) warmth + "°C"));
+            java.util.List<String> lore = new java.util.ArrayList<>();
+            lore.add("§7Тепло: §b+" + (int) warmth + "°C");
+            if (tier == FLAME) lore.add("§8Полный набор: не мёрзнешь в стужу (ур. 4–5).");
+            m.setLore(lore);
             m.getPersistentDataContainer().set(new NamespacedKey(plugin, "warmth"), PersistentDataType.DOUBLE, warmth);
             m.getPersistentDataContainer().set(new NamespacedKey(plugin, "clothing"), PersistentDataType.STRING,
                     tier.id + "-" + part);

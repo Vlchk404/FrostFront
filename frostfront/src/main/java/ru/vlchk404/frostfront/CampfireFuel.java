@@ -37,6 +37,7 @@ public final class CampfireFuel implements Listener {
     private final JavaPlugin plugin;
     private final Config cfg;
     private final Items items;
+    private static final double MAX_FUEL = 86400;
     private final NamespacedKey fuelKey;
 
     public CampfireFuel(JavaPlugin plugin, Config cfg, Items items) {
@@ -71,14 +72,22 @@ public final class CampfireFuel implements Listener {
 
         e.setCancelled(true);
         double fuel = getFuel(b);
+        if (fuel >= MAX_FUEL) {
+            e.getPlayer().sendActionBar("§7Костёр уже полон.");
+            return;
+        }
         // placing fuel on an out campfire also lights it
-        setFuel(b, Math.min(86400, fuel + seconds));
+        setFuel(b, Math.min(MAX_FUEL, fuel + seconds));
         Lightable data = (Lightable) b.getBlockData();
         if (!data.isLit()) {
             data.setLit(true);
             b.setBlockData(data);
         }
-        hand.setAmount(hand.getAmount() - 1);
+        // decrement the stack that is actually in the player's hand
+        var inv = e.getPlayer().getInventory();
+        ItemStack held = inv.getItemInMainHand();
+        held.setAmount(held.getAmount() - 1);
+        inv.setItemInMainHand(held.getAmount() <= 0 ? null : held);
         e.getPlayer().playSound(b.getLocation(), Sound.ITEM_FLINTANDSTEEL_USE, 0.9f, 1.0f);
         e.getPlayer().sendActionBar("§6Костёр заправлен: §b+" + seconds + " сек");
     }
@@ -105,7 +114,7 @@ public final class CampfireFuel implements Listener {
         BlockState st = b.getState();
         if (!(st instanceof TileState ts)) return;
         ts.getPersistentDataContainer().set(fuelKey, PersistentDataType.DOUBLE,
-                Math.max(0, Math.min(86400, seconds)));
+                Math.max(0, Math.min(MAX_FUEL, seconds)));
         ts.update(true, false);
     }
 
@@ -118,8 +127,6 @@ public final class CampfireFuel implements Listener {
     private String chunkKey(int cx, int cz) {
         return cx + ":" + cz;
     }
-
-    private int lastChunkTick = 0;
 
     /**
      * Runs once a second from the main tick. Every cfg.campfireTouchInterval ticks

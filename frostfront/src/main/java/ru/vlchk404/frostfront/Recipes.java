@@ -21,6 +21,7 @@ import java.util.List;
  *  quilted part  = leather part + 2 wool_padding
  *  fur part      = quilted part + 2 fur_hide + wool_padding
  *  flame part    = fur part + 2 live_coal + wool_padding
+ *  bag           = 4 wool_padding + leather
  */
 public final class Recipes {
 
@@ -107,6 +108,12 @@ public final class Recipes {
 
         // single-use winter elytra: cheap to craft (2 phantom membranes), 3 flights;
         // flying costs gunpowder (rockets) and the cold bites in the air
+        // 9-slot bag: four quilted pads wrapped around a leather core
+        ShapelessRecipe bag = new ShapelessRecipe(key("craft_bag"), plugin.bag().bag());
+        for (int i = 0; i < 4; i++) bag.addIngredient(new RecipeChoice.ExactChoice(items.woolPadding()));
+        bag.addIngredient(Material.LEATHER);
+        add(key("craft_bag"), bag);
+
         ShapelessRecipe elytra = new ShapelessRecipe(key("craft_elytra"), plugin.singleElytra().make());
         elytra.addIngredient(Material.PHANTOM_MEMBRANE);
         elytra.addIngredient(Material.PHANTOM_MEMBRANE);

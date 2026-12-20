@@ -1,8 +1,8 @@
 # Раздача ресурспака с at1
 
-Пак: `https://at1.mfs-site.top/pack/FrostFront-Pack-0.1.0.zip` (sha1 см. `resource-pack-sha1` в `server.properties`).
+Пак: `https://at1.mfs-site.top/pack/FrostFront-Pack-0.2.0.zip` (sha1 см. `resource-pack-sha1` в `server.properties`).
 
-Файл лежит на at1: `/var/www/pack/FrostFront-Pack-0.1.0.zip`, отдаётся nginx через
+Файл лежит на at1: `/var/www/pack/FrostFront-Pack-0.2.0.zip`, отдаётся nginx через
 `/etc/nginx/snippets/frostfront-pack.conf` (подключён в server-блоке 443 `at1.mfs-site.top`).
 
 Обновить пак после пересборки:

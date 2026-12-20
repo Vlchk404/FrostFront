@@ -2,7 +2,6 @@ package ru.vlchk404.frostfront;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.damage.DamageSource;
@@ -12,7 +11,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
@@ -23,7 +24,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Per-player warmth: state, damage, effects. Ticked once a second.
+ * Per-player warmth: state, damage, effects and the action-bar HUD.
+ * Ticked once a second; every climate probe is done once per player per tick.
  */
 public final class WarmthService implements Listener {
 
@@ -32,7 +34,6 @@ public final class WarmthService implements Listener {
         int wetTicks = 0;
         int frostDamageTicks = 0;
         long lastDamageMs = 0;
-        boolean wasInWater = false;
         double lastAir = 0;
         double lastEff = 0;
         double lastClothes = 0;
@@ -40,13 +41,18 @@ public final class WarmthService implements Listener {
         boolean sheltered = false;
         boolean roofed = false;
         String effectKey = "";
-        int messageCooldown = 0;
         boolean handsCold = false;
         Location lastLoc = null;
         double moveSpeed = 0; // blocks per second, smoothed
         int breathCounter = 0;
-        boolean exhale = false;
     }
+
+    /** Everything the climate tells us about a player's spot, sampled once per tick. */
+    private record Env(double air, double heat, boolean sheltered, boolean roofed,
+                       double depth, double oasis, double nearby) {
+    }
+
+    private static final double FIRE_HEAT = 3.0;
 
     private final JavaPlugin plugin;
     private final Config cfg;
@@ -74,48 +80,47 @@ public final class WarmthService implements Listener {
     public int secondCounter() { return secondCounter; }
 
     public PState stateOf(Player p) {
-        return states.computeIfAbsent(p.getUniqueId(), k -> new PState());
+        return states.computeIfAbsent(p.getUniqueId(), k -> newState());
     }
 
     public void reset(Player p) {
+        states.put(p.getUniqueId(), newState());
+    }
+
+    private PState newState() {
         PState s = new PState();
         s.warmth = cfg.startWarmth;
-        states.put(p.getUniqueId(), s);
+        return s;
     }
 
     // ---- perception ----
 
-    public double airTemp(Player p) {
-        return climate.airTemp(p.getWorld(), p.getLocation(), FrostLevel.of(state.effectiveLevel()));
+    private Env env(Player p) {
+        World w = p.getWorld();
+        Location loc = p.getLocation();
+        Climate.Shelter shelter = climate.shelter(w, loc);
+        return new Env(
+                climate.airTemp(w, loc, FrostLevel.of(state.effectiveLevel())),
+                climate.heatFromBlocks(w, loc),
+                shelter.sheltered(),
+                shelter.roofed(),
+                climate.depthBonus(loc),
+                state.oasisBonus(w, loc),
+                nearbyPlayersWarmth(p));
     }
 
-    /** Clothing warmth on the four armour slots, reduced when wet. */
-    public double clothesWarmth(Player p, PState s) {
+    /** Clothing warmth on the four armour slots plus held items, reduced when wet. */
+    private double clothesWarmth(Player p, PState s) {
         double w = clothing.warmthOf(p) + clothing.heldWarmth(p);
-        if (s.wetTicks > 0) w *= cfg.wetClothesFactor;
-        return w;
+        return s.wetTicks > 0 ? w * cfg.wetClothesFactor : w;
     }
 
     /** Effective felt temperature: air + wind + clothes + heat − wet. */
-    public double feltTemp(Player p, PState s) {
-        FrostLevel lvl = FrostLevel.of(state.effectiveLevel());
-        double air = climate.airTemp(p.getWorld(), p.getLocation(), lvl);
-        double wind = 0;
-        boolean sheltered = climate.isSheltered(p.getWorld(), p.getLocation());
-        if (!sheltered) wind = lvl.wind;
-        double clothes = clothesWarmth(p, s);
-        double heat = climate.heatFromBlocks(p.getWorld(), p.getLocation());
-        double nearby = nearbyPlayersWarmth(p);
-        // As in design: heat sources warm the felt temperature.
+    private double feltTemp(PState s, Env e, double clothes) {
+        double wind = e.sheltered() ? 0 : FrostLevel.of(state.effectiveLevel()).wind;
         double wet = s.wetTicks > 0 ? cfg.wetPenalty : 0;
-        double room = sheltered ? cfg.roomBonus : 0;
-        double depth = climate.depthBonus(p.getLocation());
-        double oasis = state.oasisBonus(p.getWorld(), p.getLocation());
-        return air + wind + clothes + heat + nearby + wet + room + depth + oasis;
-    }
-
-    public boolean isSheltered(Player p) {
-        return climate.isSheltered(p.getWorld(), p.getLocation());
+        double room = e.sheltered() ? cfg.roomBonus : 0;
+        return e.air() + wind + clothes + e.heat() + e.nearby() + wet + room + e.depth() + e.oasis();
     }
 
     /** Warmth from items held by other players within the configured radius (closer = stronger). */
@@ -137,14 +142,11 @@ public final class WarmthService implements Listener {
     }
 
     private double nearbyHeldItemWarmth(Player p) {
-        ItemStack main = p.getInventory().getItemInMainHand();
-        ItemStack off = p.getInventory().getItemInOffHand();
         double best = 0;
-        for (ItemStack it : new ItemStack[]{main, off}) {
+        for (ItemStack it : new ItemStack[]{p.getInventory().getItemInMainHand(), p.getInventory().getItemInOffHand()}) {
             if (it == null || it.getType().isAir()) continue;
             if (!cfg.nearbyHeldIncludeWarmer && clothing.isHandWarmer(it)) continue;
-            double w = clothing.itemHeldWarmth(it);
-            if (w > best) best = w;
+            best = Math.max(best, clothing.itemHeldWarmth(it));
         }
         return best;
     }
@@ -154,30 +156,27 @@ public final class WarmthService implements Listener {
     public void tick() {
         secondCounter++;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!p.isOnline()) continue;
+            if (!p.isOnline() || p.isDead()) continue;
             PState s = stateOf(p);
+            Env e = env(p);
 
-            double heatBlocks = climate.heatFromBlocks(p.getWorld(), p.getLocation());
-            // Wetness: water or rain on surface; dries twice as fast next to a fire.
-            if (p.isInWater()) {
+            // Wetness: water, or rain in a warm-enough biome while exposed to the sky.
+            // (Snow in cold biomes does not soak the player; drying is twice as fast by a fire.)
+            if (p.isInWater() || rainWets(p, e)) {
                 s.wetTicks = cfg.wetSeconds * 20;
             } else if (s.wetTicks > 0) {
-                s.wetTicks = Math.max(0, s.wetTicks - (heatBlocks >= 3.0 ? 40 : 20));
+                s.wetTicks = Math.max(0, s.wetTicks - (e.heat() >= FIRE_HEAT ? 40 : 20));
             }
 
-            boolean sheltered = climate.isSheltered(p.getWorld(), p.getLocation());
-            boolean roofed = climate.hasRoof(p.getWorld(), p.getLocation());
-            double air = climate.airTemp(p.getWorld(), p.getLocation(), FrostLevel.of(state.effectiveLevel()));
             double clothes = clothesWarmth(p, s);
-            double eff = feltTemp(p, s);
-            double depth = climate.depthBonus(p.getLocation());
+            double eff = feltTemp(s, e, clothes);
 
-            s.sheltered = sheltered;
-            s.roofed = roofed;
-            s.lastAir = air;
+            s.sheltered = e.sheltered();
+            s.roofed = e.roofed();
+            s.lastAir = e.air();
             s.lastEff = eff;
             s.lastClothes = clothes;
-            s.lastHeat = heatBlocks;
+            s.lastHeat = e.heat();
 
             // Movement (blocks per second), smoothed.
             if (s.lastLoc != null && s.lastLoc.getWorld() == p.getWorld()) {
@@ -186,30 +185,23 @@ public final class WarmthService implements Listener {
             }
             s.lastLoc = p.getLocation();
 
-            // Hand warmer charge: drains when not at fire, recharges next to heat.
-            handWarmer.tick(p, heatBlocks);
+            handWarmer.tick(p, e.heat());
 
-            // Warmth dynamics.
             boolean fullFlame = clothing.isFullFlame(p);
             int lvl = Math.max(0, Math.min(5, state.effectiveLevel()));
-            double next = WarmthMath.nextWarmth(cfg, s.warmth, lvl, eff, clothes, heatBlocks, sheltered,
-                    depth, fullFlame, p.isSprinting(), s.moveSpeed > 0.5,
+            s.warmth = WarmthMath.nextWarmth(cfg, s.warmth, lvl, eff, clothes, e.heat(), e.sheltered(),
+                    e.depth(), fullFlame, p.isSprinting(), s.moveSpeed > 0.5,
                     cfg.elytraEnabled && p.isGliding());
-            s.warmth = next;
 
             // Hearth charm: when warmth would hit zero, spend a charge instead of freezing.
             if (s.warmth <= 0 && hearthMagic.trySave(p)) {
                 s.warmth = cfg.charmRestore;
             }
 
-            // Hands: mining fatigue from level N if no charged hand warmer and it is cold
+            // Hands freeze at high frost levels without a charged warmer, unless standing by a fire.
             boolean hasWarmer = handWarmer.hasActive(p);
-            boolean handsColdNow = false;
-            if (lvl >= cfg.handsFromLevel && !hasWarmer) {
-                boolean coldEnough = !cfg.handsOnlyWhenCold || (heatBlocks < 3.0) || !sheltered;
-                handsColdNow = coldEnough;
-            }
-            s.handsCold = handsColdNow;
+            s.handsCold = lvl >= cfg.handsFromLevel && !hasWarmer
+                    && (!cfg.handsOnlyWhenCold || e.heat() < FIRE_HEAT);
 
             applyEffects(p, s);
             sendHud(p, s);
@@ -217,38 +209,54 @@ public final class WarmthService implements Listener {
         }
     }
 
+    private boolean rainWets(Player p, Env e) {
+        if (!p.getWorld().hasStorm() || e.roofed()) return false;
+        try {
+            // rain (not snow) only falls in biomes warmer than 0.15
+            return p.getWorld().getHighestBlockAt(p.getLocation()).getTemperature() > 0.15;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean hasColdEffects(String key) {
+        return key.equals("hypo") || key.equals("frost") || key.equals("dead");
+    }
+
     private void applyEffects(Player p, PState s) {
         double w = s.warmth;
-        String key;
-        if (w >= cfg.chilly) key = "";
-        else if (w >= cfg.hypothermia) key = "chilly";
-        else if (w >= cfg.frostbite) key = "hypo";
-        else if (w > cfg.dead) key = "frost";
-        else key = "dead";
+        String key = w >= cfg.chilly ? "" : w >= cfg.hypothermia ? "chilly"
+                : w >= cfg.frostbite ? "hypo" : w > cfg.dead ? "frost" : "dead";
 
         if (!key.equals(s.effectKey)) {
+            String old = s.effectKey;
             s.effectKey = key;
+            if (hasColdEffects(old) && !hasColdEffects(key)) {
+                p.removePotionEffect(PotionEffectType.SLOWNESS);
+                p.removePotionEffect(PotionEffectType.MINING_FATIGUE);
+            }
             switch (key) {
-                case "chilly" -> { /* no effect, just message */ }
                 case "hypo" -> {
-                    applyPot(p, PotionEffectType.SLOWNESS, cfg.hypoSlow);
-                    applyPot(p, PotionEffectType.MINING_FATIGUE, cfg.hypoFatigue);
                     p.sendMessage("§bТы переохладился. Найди тепло.");
                     p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_FREEZE, 0.8f, 1.0f);
                 }
-                case "frost" -> {
-                    applyPot(p, PotionEffectType.SLOWNESS, cfg.frostSlow);
-                    applyPot(p, PotionEffectType.MINING_FATIGUE, cfg.frostFatigue);
-                    p.sendMessage("§cОбморожение! Срочно к огню.");
-                }
-                case "dead" -> {
-                    p.sendMessage("§4Ты замёрз насмерть.");
-                }
-                default -> { /* warmed up */ }
+                case "frost" -> p.sendMessage("§cОбморожение! Срочно к огню.");
+                case "dead" -> p.sendMessage("§4Ты замёрз насмерть.");
+                default -> { }
             }
         }
 
-        if (key.equals("frost") || key.equals("dead")) {
+        // Re-apply every tick: a 3 s effect must not lapse while the stage holds.
+        boolean freezing = key.equals("frost") || key.equals("dead");
+        if (key.equals("hypo")) {
+            applyPot(p, PotionEffectType.SLOWNESS, cfg.hypoSlow);
+            applyPot(p, PotionEffectType.MINING_FATIGUE, cfg.hypoFatigue);
+        } else if (freezing) {
+            applyPot(p, PotionEffectType.SLOWNESS, cfg.frostSlow);
+            applyPot(p, PotionEffectType.MINING_FATIGUE, cfg.frostFatigue);
+        }
+
+        if (freezing) {
             s.frostDamageTicks += 20; // tick() runs once a second
             if (s.frostDamageTicks >= cfg.frostDamageEvery) {
                 s.frostDamageTicks = 0;
@@ -261,22 +269,12 @@ public final class WarmthService implements Listener {
             }
         } else {
             s.frostDamageTicks = 0;
-            if (!key.equals("dead")) {
-                p.removePotionEffect(PotionEffectType.SLOWNESS);
-                p.removePotionEffect(PotionEffectType.MINING_FATIGUE);
-            }
         }
 
-        // Hand freezing: mining fatigue (separate from warmth-stage fatigue)
         if (s.handsCold) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 60,
                     cfg.handsFatigueAmplifier, true, false, true));
-            if (s.messageCooldown <= 0) {
-                p.sendActionBar("§cРуки мёрзнут. Нужна грелка для рук.");
-                s.messageCooldown = 10;
-            }
         }
-        if (s.messageCooldown > 0) s.messageCooldown--;
     }
 
     private void applyPot(Player p, PotionEffectType type, int amp) {
@@ -284,32 +282,31 @@ public final class WarmthService implements Listener {
         p.addPotionEffect(new PotionEffect(type, 60, Math.max(0, amp), true, false, true));
     }
 
-    /** Breath vapour on cold air, and a shiver message when getting chilly. */
+    /** Breath vapour on cold air. */
     private void breath(Player p, PState s, double eff) {
-        if (!cfg.breathEnabled) return;
-        if (eff > cfg.breathMinTemp) return;
+        if (!cfg.breathEnabled || eff > cfg.breathMinTemp) return;
         if (s.sheltered && eff > -10) return;
         s.breathCounter++;
         if (s.breathCounter < Math.max(1, cfg.breathInterval / 20)) return;
         s.breathCounter = 0;
         var eye = p.getEyeLocation();
-        var dir = eye.getDirection();
-        var at = eye.clone().add(dir.multiply(0.5)).add(0, -0.25, 0);
+        var at = eye.clone().add(eye.getDirection().multiply(0.5)).add(0, -0.25, 0);
         p.getWorld().spawnParticle(org.bukkit.Particle.WHITE_SMOKE, at, 2, 0.05, 0.05, 0.05, 0.01);
-        if (s.effectKey.equals("chilly") && s.messageCooldown <= 0) {
-            p.sendActionBar("§bЗябко... Найди тепло, пока не поздно.");
-            s.messageCooldown = 8;
-        }
     }
 
     private void sendHud(Player p, PState s) {
-        FrostLevel lvl = FrostLevel.of(state.effectiveLevel());
         String bar = "§f" + fmt(s.lastAir) + "° §7| ощущ. " + colorFor(s.lastEff) + fmt(s.lastEff) + "° "
                 + "§7| одежда §b+" + fmt(s.lastClothes) + "° §7| тепло " + warmthColor(s.warmth) + (int) Math.round(s.warmth);
         if (s.sheltered) bar += " §7| §aв укрытии";
         if (cfg.elytraEnabled && p.isGliding()) bar += " §7| §bэлитра: холод";
         if (s.wetTicks > 0) bar += " §7| §9мокрый";
         if (s.handsCold) bar += " §7| §cруки мёрзнут";
+        switch (s.effectKey) {
+            case "chilly" -> bar += " §7| §bзябко — к огню";
+            case "hypo" -> bar += " §7| §cпереохлаждение";
+            case "frost", "dead" -> bar += " §7| §4обморожение";
+            default -> { }
+        }
         double wc = warmestCharge(p);
         if (wc >= 0) bar += " §7| §6грелка " + (wc > 0 ? "§a" : "§c") + (int) Math.round(wc) + "%";
         p.sendActionBar(bar);
@@ -362,17 +359,18 @@ public final class WarmthService implements Listener {
     }
 
     @EventHandler
-    public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
-        Player p = e.getPlayer();
-        states.computeIfAbsent(p.getUniqueId(), k -> {
-            PState s = new PState();
-            s.warmth = cfg.startWarmth;
-            return s;
-        });
+    public void onJoin(PlayerJoinEvent e) {
+        states.computeIfAbsent(e.getPlayer().getUniqueId(), k -> newState());
     }
 
     @EventHandler
-    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+    public void onRespawn(PlayerRespawnEvent e) {
+        // Without this a player who froze to death would wake up at 0 warmth and die again.
+        reset(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
         states.remove(e.getPlayer().getUniqueId());
     }
 }

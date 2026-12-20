@@ -72,9 +72,22 @@ public final class Climate {
         return true;
     }
 
+    /** Roof and shelter state at one location, computed in a single pass. */
+    public record Shelter(boolean roofed, boolean sheltered) {
+        public static final Shelter OPEN = new Shelter(false, false);
+    }
+
+    public Shelter shelter(World w, Location loc) {
+        if (!hasRoof(w, loc, cfg.roofRadius)) return Shelter.OPEN;
+        return new Shelter(true, hasWalls(w, loc));
+    }
+
     /** True if the player is enclosed: roof (3x3 by default) plus walls all around. */
     public boolean isSheltered(World w, Location loc) {
-        if (!hasRoof(w, loc, cfg.roofRadius)) return false;
+        return shelter(w, loc).sheltered();
+    }
+
+    private boolean hasWalls(World w, Location loc) {
         int x = loc.getBlockX();
         int y = loc.getBlockY();
         int z = loc.getBlockZ();

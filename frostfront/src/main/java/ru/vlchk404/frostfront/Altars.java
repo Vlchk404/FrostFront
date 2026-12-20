@@ -60,15 +60,15 @@ public final class Altars implements Listener {
     private final Config cfg;
     private final FrostFrontState state;
     private final Items items;
-    private final NamespacedKey keyCooldown;
     private final Map<UUID, Long> lastRite = new HashMap<>();
+    private final Map<UUID, Long> lastFail = new HashMap<>();
+    private static final long FAIL_COOLDOWN_MS = 3000;
 
     public Altars(JavaPlugin plugin, Config cfg, FrostFrontState state, Items items) {
         this.plugin = plugin;
         this.cfg = cfg;
         this.state = state;
         this.items = items;
-        this.keyCooldown = new NamespacedKey(plugin, "altar_cd");
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -108,8 +108,10 @@ public final class Altars implements Listener {
             return;
         }
 
-        // wrong temperature: a failed rite
+        // wrong temperature: a failed rite (rate-limited so it cannot be spammed)
         if (state.effectiveLevel() < rite.minLevel) {
+            if (now - lastFail.getOrDefault(p.getUniqueId(), 0L) < FAIL_COOLDOWN_MS) return;
+            lastFail.put(p.getUniqueId(), now);
             fail(p, b.getLocation(), rite);
             return;
         }
@@ -117,11 +119,16 @@ public final class Altars implements Listener {
         // offer
         if (p.getInventory().containsAtLeast(rite.offering, rite.offering.getAmount())) {
             p.getInventory().removeItem(rite.offering.clone());
-            p.getInventory().addItem(rite.result.clone());
+            var left = p.getInventory().addItem(rite.result.clone());
+            for (ItemStack rest : left.values()) {
+                p.getWorld().dropItemNaturally(p.getLocation(), rest);
+            }
             lastRite.put(p.getUniqueId(), now);
             succeed(p, b.getLocation(), rite);
         } else {
             p.sendMessage("§cНужно: " + rite.offering.getAmount() + "× " + rite.offering.getType().name().toLowerCase());
+            if (now - lastFail.getOrDefault(p.getUniqueId(), 0L) < FAIL_COOLDOWN_MS) return;
+            lastFail.put(p.getUniqueId(), now);
             fail(p, b.getLocation(), rite);
         }
     }

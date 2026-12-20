@@ -38,12 +38,15 @@ public final class Tools implements Listener {
         if (items.isItem(it, "thermometer")) {
             e.setCancelled(true);
             var st = warmth.stateOf(p);
-            FrostLevel l = FrostLevel.of(plugin.state().level());
+            FrostLevel l = FrostLevel.of(plugin.state().effectiveLevel());
             p.sendMessage("§bТермометр: §fвоздух " + signed(st.lastAir)
                     + "° §7| ощущ. " + signed(st.lastEff) + "°"
                     + " §7| одежда +" + Math.round(st.lastClothes) + "°");
             p.sendMessage("§7Фронт: " + l.color + l.title + "§7, тепло тела: " + Math.round(st.warmth)
                     + (st.sheltered ? " §7(в укрытии)" : " §7(на открытом воздухе)"));
+            if (plugin.frontEvents().active()) {
+                p.sendMessage("§cБуран: ещё " + plugin.frontEvents().remainingSeconds() + " с.");
+            }
             p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_BELL, 0.5f, 1.2f);
             return;
         }

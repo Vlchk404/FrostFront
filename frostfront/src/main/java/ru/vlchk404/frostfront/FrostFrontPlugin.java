@@ -6,7 +6,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 
 /**
  * Main plugin: wires front schedule, warmth tick, weather, cutscenes and greenhouse rules.
@@ -53,19 +52,7 @@ public final class FrostFrontPlugin extends JavaPlugin {
         state.load();
         wire();
 
-        warmTick = Bukkit.getScheduler().runTaskTimer(this, () -> {
-            warmth.tick();
-            tickWeather();
-            campfireFuel.tick(warmth.secondCounter());
-            waterFreezer.tick(warmth.secondCounter());
-            frontEvents.tick(warmth.secondCounter());
-            hearthMagic.tick();
-            heaters.tick();
-        }, 20L, 20L);
-        scheduleTick = Bukkit.getScheduler().runTaskTimer(this, () -> {
-            scheduler.tick();
-            border.tick();
-        }, 40L, 200L);
+        startTasks();
 
         visibility.apply(state.effectiveLevel());
         border.apply();
@@ -99,7 +86,7 @@ public final class FrostFrontPlugin extends JavaPlugin {
         waterFreezer = new WaterFreezer(this, cfg, state);
         tools = new Tools(this, cfg, items, warmth);
         altars = new Altars(this, cfg, state, items);
-        cauldronBrew = new CauldronBrew(this, items);
+        cauldronBrew = new CauldronBrew(this);
         greatHearth = new GreatHearth(this, cfg, state, items);
         frontEvents = new FrontEvents(this, cfg, state, cutscene, visibility);
         structures = new Structures(this, items);
@@ -116,6 +103,7 @@ public final class FrostFrontPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(cauldronBrew, this);
         Bukkit.getPluginManager().registerEvents(greatHearth, this);
         Bukkit.getPluginManager().registerEvents(hearthMagic, this);
+        Bukkit.getPluginManager().registerEvents(cutscene, this);
         Bukkit.getPluginManager().registerEvents(singleElytra, this);
         Bukkit.getPluginManager().registerEvents(animalSpawns, this);
         Bukkit.getPluginManager().registerEvents(new SnowAccumulation(this, cfg, state), this);
@@ -132,7 +120,10 @@ public final class FrostFrontPlugin extends JavaPlugin {
                     state.save();
                     for (String kind : cfg.adminGift) {
                         org.bukkit.inventory.ItemStack it = itemOfKind(kind.trim());
-                        if (it != null) e.getPlayer().getInventory().addItem(it);
+                        if (it == null) continue;
+                        for (var rest : e.getPlayer().getInventory().addItem(it).values()) {
+                            e.getPlayer().getWorld().dropItemNaturally(e.getPlayer().getLocation(), rest);
+                        }
                     }
                     e.getPlayer().sendMessage("§6Стартовый набор зимнего сервера выдан.");
                 }
@@ -146,32 +137,52 @@ public final class FrostFrontPlugin extends JavaPlugin {
         }
     }
 
-    @Override
-    public void onDisable() {
+    private void startTasks() {
+        warmTick = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            warmth.tick();
+            tickWeather();
+            campfireFuel.tick(warmth.secondCounter());
+            waterFreezer.tick(warmth.secondCounter());
+            frontEvents.tick(warmth.secondCounter());
+            hearthMagic.tick();
+            heaters.tick(warmth.secondCounter());
+        }, 20L, 20L);
+        scheduleTick = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            scheduler.tick();
+            border.tick();
+        }, 40L, 200L);
+    }
+
+    private void stopTasks() {
         if (warmTick != null) warmTick.cancel();
         if (scheduleTick != null) scheduleTick.cancel();
+        warmTick = null;
+        scheduleTick = null;
+    }
+
+    @Override
+    public void onDisable() {
+        stopTasks();
+        if (cutscene != null) cutscene.cleanup();
+        if (visibility != null) visibility.restoreAll();
         if (state != null) state.save();
     }
 
     /** Weather layer: with the Snowy Weather datapack cold biomes plus storm = snow. */
     private void tickWeather() {
-        int lvl = state.effectiveLevel();
-        boolean storm = lvl >= cfg.stormFromLevel && !state.snowDisabled();
+        boolean storm = state.effectiveLevel() >= cfg.stormFromLevel && !state.snowDisabled();
         for (World w : Bukkit.getWorlds()) {
             if (w.getEnvironment() != World.Environment.NORMAL) continue;
             if (!storm) {
-                if (w.hasStorm()) { w.setStorm(false); w.setWeatherDuration(0); }
-                continue;
-            }
-            if (storm) {
-                if (!w.hasStorm()) {
-                    w.setStorm(true);
-                    w.setWeatherDuration(24000);
-                } else if (w.getWeatherDuration() < 6000) {
-                    w.setWeatherDuration(24000);
+                if (w.hasStorm()) {
+                    w.setStorm(false);
+                    w.setWeatherDuration(0);
                 }
-            } else if (w.hasStorm() && w.getWeatherDuration() < 6000) {
-                w.setStorm(false);
+            } else if (!w.hasStorm()) {
+                w.setStorm(true);
+                w.setWeatherDuration(24000);
+            } else if (w.getWeatherDuration() < 6000) {
+                w.setWeatherDuration(24000);
             }
         }
     }
@@ -235,33 +246,19 @@ public final class FrostFrontPlugin extends JavaPlugin {
     }
 
     public void reloadAll() {
-        reloadConfig();
-        if (warmTick != null) warmTick.cancel();
-        if (scheduleTick != null) scheduleTick.cancel();
+        stopTasks();
+        if (cutscene != null) cutscene.cleanup();
+        if (recipes != null) recipes.unregister();
         org.bukkit.event.HandlerList.unregisterAll(this);
+        reloadConfig();
         cfg = new Config(getConfig());
         wire();
-        warmTick = Bukkit.getScheduler().runTaskTimer(this, () -> {
-            warmth.tick();
-            tickWeather();
-            campfireFuel.tick(warmth.secondCounter());
-            waterFreezer.tick(warmth.secondCounter());
-            frontEvents.tick(warmth.secondCounter());
-            hearthMagic.tick();
-            heaters.tick();
-        }, 20L, 20L);
-        scheduleTick = Bukkit.getScheduler().runTaskTimer(this, () -> {
-            scheduler.tick();
-            border.tick();
-        }, 40L, 200L);
+        startTasks();
         visibility.apply(state.effectiveLevel());
         border.apply();
     }
 
     public int seasonDay() {
-        LocalDate start = state.seasonStartDate();
-        if (start == null) return 1;
-        long d = ChronoUnit.DAYS.between(start, LocalDate.now());
-        return (int) Math.max(1, d + 1);
+        return FrontLogic.dayOf(state.seasonStartDate(), LocalDate.now());
     }
 }

@@ -83,7 +83,7 @@ public final class HearthMagic implements Listener {
         if (m == null) return;
         m.getPersistentDataContainer().set(chargeKey, PersistentDataType.INTEGER, charges);
         m.setLore(java.util.List.of(
-                "§7При обморожении возвращает §b+" + (int) cfg.charmRestore + "§7 тепла.",
+                "§7Срабатывает при обморожении: возвращает §b+" + (int) cfg.charmRestore + "§7 тепла.",
                 (charges > 0 ? "§7Заряды: §b" : "§7Заряды: §c") + charges + "§7/§b" + cfg.charmMaxCharges,
                 charges > 0 ? "§8Перезарядка: ПКМ по костру с живым углём."
                         : "§8Разряжен — перезаряди у костра."));
@@ -119,20 +119,22 @@ public final class HearthMagic implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent e) {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        if (e.getHand() != EquipmentSlot.HAND) return;
         ItemStack hand = e.getItem();
         if (hand == null || hand.getType().isAir()) return;
         Player p = e.getPlayer();
+        boolean offHand = e.getHand() == EquipmentSlot.OFF_HAND;
+        int slot = offHand ? 40 : p.getInventory().getHeldItemSlot();
 
         if (isScroll(hand) && cfg.thawEnabled) {
             e.setCancelled(true);
+            state.pruneOases();
             state.addOasis(p.getWorld().getName(), p.getLocation(), cfg.thawRadius, cfg.thawBonus,
                     cfg.thawDurationMinutes * 60_000L);
             state.save();
-            ItemStack inHand = p.getInventory().getItemInMainHand();
+            ItemStack inHand = p.getInventory().getItem(slot);
             if (isScroll(inHand)) {
                 inHand.setAmount(inHand.getAmount() - 1);
-                p.getInventory().setItemInMainHand(inHand.getAmount() <= 0 ? null : inHand);
+                p.getInventory().setItem(slot, inHand.getAmount() <= 0 ? null : inHand);
             }
             Location loc = p.getLocation();
             p.getWorld().spawnParticle(Particle.FLAME, loc.clone().add(0, 1, 0), 80, 4, 1, 4, 0.05);
@@ -160,7 +162,7 @@ public final class HearthMagic implements Listener {
             e.setCancelled(true);
             p.getInventory().removeItem(items.liveCoal().clone().asQuantity(1));
             writeCharges(hand, c + 1);
-            p.getInventory().setItem(p.getInventory().getHeldItemSlot(), hand);
+            p.getInventory().setItem(slot, hand);
             p.playSound(b.getLocation(), Sound.ITEM_FIRECHARGE_USE, 0.9f, 1.1f);
             p.sendActionBar("§dОберег заряжен: §b" + (c + 1) + "§7/§b" + cfg.charmMaxCharges);
         }

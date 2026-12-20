@@ -5,12 +5,14 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitRunnable;
+
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Random front events: a blizzard rolls in for a few minutes and pushes the
- * effective frost level up by one (max 5). Announced with the cutscene-style
- * title and sound.
+ * effective frost level up by one (max 5). Announced with a title, sound and
+ * snow burst. An event that was running when the server stopped resumes from
+ * its persisted end time instead of being lost or duplicated.
  */
 public final class FrontEvents {
 
@@ -29,35 +31,39 @@ public final class FrontEvents {
         this.state = state;
         this.cutscene = cutscene;
         this.visibility = visibility;
-        scheduleNext();
+        long leftMs = state.eventUntil() - System.currentTimeMillis();
+        if (state.eventBoost() > 0 && leftMs > 0) {
+            eventCountdown = (int) Math.ceil(leftMs / 1000.0);
+        } else {
+            if (state.eventBoost() != 0 || state.eventUntil() != 0) {
+                state.clearEvent();
+                state.save();
+            }
+            scheduleNext();
+        }
     }
 
     private void scheduleNext() {
         long minMs = cfg.eventMinMinutes * 60_000L;
         long maxMs = cfg.eventMaxMinutes * 60_000L;
-        nextEventAt = System.currentTimeMillis() + minMs
-                + (long) (Math.random() * Math.max(1, maxMs - minMs));
+        long span = Math.max(1, maxMs - minMs);
+        nextEventAt = System.currentTimeMillis() + minMs + ThreadLocalRandom.current().nextLong(span);
     }
 
     public void tick(int secondCounter) {
         if (!cfg.eventsEnabled) return;
-        long now = System.currentTimeMillis();
         if (eventCountdown > 0) {
-            eventCountdown--;
-            if (eventCountdown == 0) {
-                endEvent();
-            }
+            if (--eventCountdown == 0) endEvent();
             return;
         }
-        if (now >= nextEventAt) {
+        if (eventCountdown < 0 && System.currentTimeMillis() >= nextEventAt) {
             startEvent();
         }
     }
 
     private void startEvent() {
         int duration = cfg.eventDurationSeconds;
-        int boost = 1;
-        state.applyEventBoost(boost, duration * 1000L);
+        state.applyEventBoost(1, duration * 1000L);
         state.save();
         eventCountdown = duration;
         FrostLevel nl = FrostLevel.of(state.effectiveLevel());
@@ -79,10 +85,16 @@ public final class FrontEvents {
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.sendMessage("§7Буран стих. Мороз вернулся к обычному уровню.");
         }
+        eventCountdown = -1;
         scheduleNext();
     }
 
     public boolean active() {
         return eventCountdown > 0;
+    }
+
+    /** Seconds left of the current blizzard, 0 if none. */
+    public int remainingSeconds() {
+        return Math.max(0, eventCountdown);
     }
 }

@@ -7,6 +7,9 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
@@ -22,7 +25,7 @@ import org.joml.Vector3f;
  * the player has no world, skipped. Ten lines of block characters make the
  * column: high-lived mercury chars light up up to the current level.
  */
-public final class Cutscene {
+public final class Cutscene implements Listener {
 
     private final JavaPlugin plugin;
     private final Config cfg;
@@ -134,29 +137,38 @@ public final class Cutscene {
         return "§f" + sign + Math.round(nowT) + "°C  §8[" + bar + "§8] §7— " + Roman.of(level);
     }
 
-    /** Spawns (once per run) or moves the thermometer TextDisplay above the player's view. */
+    /** Spawns (once per run) or moves the thermometer TextDisplay above the player's view.
+     *  The display is shown only to its owner, so several players never see each other's copy. */
     private void showThermometer(Player p, String text) {
         TextDisplay d = displays.get(p.getUniqueId());
+        Location loc = p.getEyeLocation().add(p.getLocation().getDirection().normalize().multiply(2.5));
         if (d == null || !d.isValid()) {
-            Location loc = p.getEyeLocation().add(p.getLocation().getDirection().normalize().multiply(2.5));
             d = p.getWorld().spawn(loc, TextDisplay.class, td -> {
                 td.setBillboard(Display.Billboard.CENTER);
                 td.setDefaultBackground(true);
                 td.setShadowed(true);
                 td.setSeeThrough(false);
                 td.setViewRange(1.0f);
+                td.setVisibleByDefault(false);
                 td.setTransformation(new Transformation(new Vector3f(0, 0, 0), new AxisAngle4f(),
                         new Vector3f(2.6f, 2.6f, 2.6f), new AxisAngle4f()));
             });
             displays.put(p.getUniqueId(), d);
+            p.showEntity(plugin, d);
         } else {
-            Location loc = p.getEyeLocation().add(p.getLocation().getDirection().normalize().multiply(2.5));
             d.teleport(loc);
         }
         d.text(net.kyori.adventure.text.Component.text(text));
     }
 
-    private void cleanup() {
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        TextDisplay d = displays.remove(e.getPlayer().getUniqueId());
+        if (d != null && d.isValid()) d.remove();
+    }
+
+    /** Ends the running animation and removes every display and the boss bar. */
+    public void cleanup() {
         if (animTask != null) { animTask.cancel(); animTask = null; }
         if (bar != null) { bar.setVisible(false); bar.removeAll(); bar = null; }
         for (TextDisplay d : displays.values()) {
